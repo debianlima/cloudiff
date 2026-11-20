@@ -378,6 +378,17 @@ def create_or_update_stack(project, repo_info, server_id, runtime_layout="legacy
         "run_directory": ".",
         "webhook_enabled": True,
     }
+    if safe_slug(project) == "agenda-unica":
+        desired_config.update({
+            "file_paths": ["cloudiff-w1.compose.yaml"],
+            "run_directory": ".",
+            "project_name": "cloudif-agenda-unica",
+            "env_file_path": ".cloudiff/w1.env",
+            "environment": "",
+            "webhook_enabled": False,
+            "auto_pull": False,
+            "reclone": False,
+        })
 
     if existing:
         sid = item_id(existing)
