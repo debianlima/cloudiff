@@ -476,7 +476,7 @@ def _homologation_deploy(d,execution_id):
  if set(d)!={'project_slug','build_id','homologation_digest','trace_id'}:raise ValueError('invalid_request')
  pl=_homologation_plan({'project_slug':d['project_slug'],'build_id':d['build_id'],'trace_id':d['trace_id']})
  if not hmac.compare_digest(pl['homologation_digest'],d['homologation_digest']):raise ValueError('homologation_digest_mismatch')
- op=pl['operation'];idem_mark_effect(execution_id);code,x=_homologation_executor('/v1/deploy',{'project_slug':op['project_slug'],'artifact_image_id':op['artifact_image_id'],'execution_id':_executor_execution_id(execution_id)},180)
+ op=pl['operation'];idem_mark_effect(execution_id);code,x=_homologation_executor('/v1/deploy',{'project_slug':op['project_slug'],'build_id':op['build_id'],'artifact_image_id':op['artifact_image_id'],'immutable_source_digest':op['immutable_source_digest'],'attestation_signature':op['attestation_signature'],'homologation_digest':pl['homologation_digest'],'execution_id':_executor_execution_id(execution_id)},180)
  if code!=200 or not x.get('ok'):return code,{'ok':False,'error':x.get('error') or 'homologation_deploy_failed','effect_started':True}
  x.update({'homologation_only':True,'production_enabled':False,'build_id':d['build_id'],'attestation_verified':True,'effect_started':True,'secrets_exposed':False});return 200,x
 def _homologation_rollback(d,execution_id):
