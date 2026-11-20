@@ -12,25 +12,27 @@ foi localizada.
 - release ativo de base: `multiservice-deployment-executor/a9-compose-ac7fe40`
 - base SHA-256: `985f6440d2a33165d4f8539c11038c438c6d38eb69ae9597da6350367d7c4a7f`
 - patch: `compat/agenda-p1020-compose-executor-isolation.patch`
-- patch SHA-256: `eee0e1b04094c774087ef265cd2a8e3c3ee833566fbac8a5c6d08a1245fe84dd`
-- resultado esperado SHA-256: `e31723fbad67810160366ffe864eefc753a24563b945eaed0e3bc4f18b2d3a35`
+- patch SHA-256: `c41603c4b7ee12c7fa9f8d852e6a48ac928fc9e01d30cc8bc7db9cd0b62e51d9`
+- resultado esperado SHA-256: `b7ca4d620a58812a5fd48fdf7af775d5c355c7ba4b0f593e9ff66e011cd93c72`
 
-O patch adiciona apenas a política `agenda-v1`: remoção de ambiente W1 no destino,
-volumes H vazios, volume estável de Produção, bloqueio de bind gravável, derivação
-de `APP_REVISION`, backup pré-release e restauração automática do volume de
-Produção em falha.
+O patch adiciona apenas a política `agenda-v1`: snapshot sem valores de ambiente W1
+nem conteúdo do volume PostgreSQL W1, remoção de ambiente W1 no destino, volumes H
+vazios, volume estável de Produção, bloqueio de bind gravável, derivação de
+`APP_REVISION`, backup pré-release e restauração automática do volume de Produção
+em falha.
 
 ## Deployment Broker
 
 - release ativo de base: `deployment-broker/a9-compose-794fb0e`
 - base SHA-256: `7a909b6c1ddea7e3d30fc221243e8d68248abf5d14e9ee11d9258ae25490f070`
 - patch: `compat/agenda-p1020-compose-broker-gates.patch`
-- patch SHA-256: `783477f75cff5db0cdf64a5ac6364594b9037dc409039e9dfb0367c7df52c66c`
-- resultado esperado SHA-256: `9a25bf9c73d2f06072d15d7c99484c3e464835ff245b01717f8d17155d76476b`
+- patch SHA-256: `5c8b946bea8e67a9a6c18da8d1a8f70c087629f8b1223b27528bd912bcd0f4ed`
+- resultado esperado SHA-256: `1207d003c762f594c04c4994a63fdbbd1b1e9578870055eace3b21f1ee1accb0`
 
 O patch torna o plano fail-closed para ambiente sensível/dados persistentes,
 aceita apenas capability `agenda-v1` com cobertura completa de variáveis do
-destino, exige política de volume por ambiente e rollback de Produção, e corrige
+destino, exige prova de snapshot sanitizado, política de volume por ambiente e
+rollback de Produção, e corrige
 a projeção de `primaryService` ao fundir identidade do projeto com a configuração
 runtime versionada.
 

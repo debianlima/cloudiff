@@ -15,7 +15,7 @@
 -    return {'ok':True,'source_kind':'linked-compose','project_slug':slug,'compose_project':project,'source_digest':digest,'source_commit':commit,'edge_service':edge_service,'edge_port':edge_port,'services':safe,'service_count':len(safe),'secretValuesIncluded':False,'effectsExecuted':False}
 +    result={'ok':True,'source_kind':'linked-compose','project_slug':slug,'compose_project':project,'source_digest':digest,'source_commit':commit,'edge_service':edge_service,'edge_port':edge_port,'services':safe,'service_count':len(safe),'secretValuesIncluded':False,'effectsExecuted':False}
 +    if slug=='agenda-unica':
-+        result.update({'targetIsolationPolicy':'agenda-v1','persistentDataPolicy':{'homologation':'fresh-empty','production':'stable-project-volume'},'sourceEnvironmentStripped':True,'productionRollbackPolicy':'pre-release-volume-backup-auto-restore-v1'})
++        result.update({'targetIsolationPolicy':'agenda-v1','persistentDataPolicy':{'homologation':'fresh-empty','production':'stable-project-volume'},'sourceEnvironmentStripped':True,'productionRollbackPolicy':'pre-release-volume-backup-auto-restore-v1','snapshotSourceEnvironmentValuesIncluded':False,'snapshotSourceWritableVolumeDataIncluded':False})
 +    return result
  
  
@@ -25,12 +25,64 @@
 -    return {'ok':True,'source_kind':'linked-compose','snapshot_id':row['snapshot_id'],'project_slug':row['project_slug'],'source_digest':row['source_digest'],'snapshot_digest':row['snapshot_digest'],'source_commit':row['source_commit'],'edge_service':row['edge_service'],'edge_port':int(row['edge_port']),'services':manifest.get('services') or [],'status':row['status'],'created_at':int(row['created_at']),'secretValuesIncluded':False,'secretValuesPersistedRootOnly':True,'effectsExecuted':False}
 +    result={'ok':True,'source_kind':'linked-compose','snapshot_id':row['snapshot_id'],'project_slug':row['project_slug'],'source_digest':row['source_digest'],'snapshot_digest':row['snapshot_digest'],'source_commit':row['source_commit'],'edge_service':row['edge_service'],'edge_port':int(row['edge_port']),'services':manifest.get('services') or [],'status':row['status'],'created_at':int(row['created_at']),'secretValuesIncluded':False,'secretValuesPersistedRootOnly':True,'effectsExecuted':False}
 +    if str(row['project_slug'])=='agenda-unica':
-+        result.update({'targetIsolationPolicy':'agenda-v1','persistentDataPolicy':{'homologation':'fresh-empty','production':'stable-project-volume'},'sourceEnvironmentStripped':True,'productionRollbackPolicy':'pre-release-volume-backup-auto-restore-v1'})
++        result.update({'targetIsolationPolicy':'agenda-v1','persistentDataPolicy':{'homologation':'fresh-empty','production':'stable-project-volume'},'sourceEnvironmentStripped':True,'productionRollbackPolicy':'pre-release-volume-backup-auto-restore-v1','snapshotSourceEnvironmentValuesIncluded':manifest.get('sourceEnvironmentValuesIncluded'),'snapshotSourceWritableVolumeDataIncluded':manifest.get('sourceWritableVolumeDataIncluded')})
 +    return result
  
  
  def compose_snapshot_status(snapshot_id:str)->dict:
-@@ -793,6 +800,23 @@
+@@ -745,21 +752,35 @@
+         subprocess.run(['sync'],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,timeout=60)
+         for row in sorted(rows,key=lambda r:str(((r.get('Config') or {}).get('Labels') or {}).get('com.docker.compose.service') or '')):
+             config=row.get('Config') or {};host=row.get('HostConfig') or {};labels=config.get('Labels') or {};service=str(labels.get('com.docker.compose.service') or '');name=str(row.get('Name') or '').lstrip('/')
+-            env=[str(x) for x in (config.get('Env') or [])];mount_records=[];safe_mounts=[];destinations=[]
++            env=[str(x) for x in (config.get('Env') or [])]
++            if slug=='agenda-unica':
++                managed={'DATABASE_URL','JWT_SECRET','BOOTSTRAP_ADMIN_PASSWORD','APP_ENV','APP_REVISION','COOKIE_SECURE','ALLOWED_ORIGINS','APP_BASE_URL','REQUIRE_ADMIN_TOTP','TOTP_ENCRYPTION_KEY','POSTGRES_USER','POSTGRES_PASSWORD','POSTGRES_DB'}
++                env=[item for item in env if '=' not in item or item.split('=',1)[0] not in managed]
++            mount_records=[];safe_mounts=[];destinations=[]
+             for index,item in enumerate(row.get('Mounts') or []):
+                 kind=str(item.get('Type') or '');dest=str(item.get('Destination') or '');rw=bool(item.get('RW'));source=Path(str(item.get('Source') or '')).resolve();archive=tmp/'artifacts'/service/f'mount-{index}.tar'
++                source_data_included=True
+                 if kind=='volume':
+                     source_ref=str(item.get('Name') or '')
+-                    _tar_container_path(name,dest,archive)
++                    if slug=='agenda-unica' and rw:
++                        source_data_included=False
++                    else:
++                        _tar_container_path(name,dest,archive)
+                 elif kind=='bind':
+                     try:source_ref=str(source.relative_to(working_dir))
+                     except ValueError:raise DeploymentError('compose_bind_outside_checkout','Bind Compose precisa estar dentro do checkout Forgejo.',409,{'service':service,'destination':dest})
+-                    _path_size(source)
+-                    _tar_path(source,archive)
++                    if slug=='agenda-unica' and rw:
++                        raise DeploymentError('compose_target_bind_policy_required','Bind gravável da Agenda não pode entrar no snapshot publicável.',409,{'service':service,'destination':dest})
++                    _path_size(source);_tar_path(source,archive)
+                 else:raise DeploymentError('compose_mount_unsupported','Mount Compose não publicável.',409,{'service':service,'type':kind})
+-                total+=archive.stat().st_size
+-                if total>COMPOSE_SNAPSHOT_MAX_BYTES:raise DeploymentError('compose_snapshot_too_large','Snapshot Compose excede o limite configurado.',409,{'bytes':total,'limit':COMPOSE_SNAPSHOT_MAX_BYTES})
+-                rec={'type':kind,'source_ref':source_ref,'destination':dest,'rw':rw,'archive':str(archive.relative_to(tmp)),'source_name':source.name};mount_records.append(rec);safe_mounts.append({'type':kind,'sourceRef':source_ref,'destination':dest,'rw':rw,**_snapshot_archive_record(archive)});destinations.append(dest)
++                rec={'type':kind,'source_ref':source_ref,'destination':dest,'rw':rw,'archive':str(archive.relative_to(tmp)) if source_data_included else '','source_name':source.name,'source_data_included':source_data_included};mount_records.append(rec)
++                if source_data_included:
++                    total+=archive.stat().st_size
++                    if total>COMPOSE_SNAPSHOT_MAX_BYTES:raise DeploymentError('compose_snapshot_too_large','Snapshot Compose excede o limite configurado.',409,{'bytes':total,'limit':COMPOSE_SNAPSHOT_MAX_BYTES})
++                    safe_mounts.append({'type':kind,'sourceRef':source_ref,'destination':dest,'rw':rw,'sourceDataIncluded':True,**_snapshot_archive_record(archive)})
++                else:
++                    safe_mounts.append({'type':kind,'sourceRef':source_ref,'destination':dest,'rw':rw,'sourceDataIncluded':False,'bytes':0})
++                destinations.append(dest)
+             rootfs_archive=tmp/'artifacts'/service/'rootfs.tar';_export_rootfs(name,rootfs_archive);total+=rootfs_archive.stat().st_size
+             if total>COMPOSE_SNAPSHOT_MAX_BYTES:raise DeploymentError('compose_snapshot_too_large','Snapshot Compose excede o limite configurado.',409,{'bytes':total,'limit':COMPOSE_SNAPSHOT_MAX_BYTES})
+             rootfs_record={'archive':str(rootfs_archive.relative_to(tmp)),'sha256':_sha_file(rootfs_archive),'bytes':rootfs_archive.stat().st_size}
+@@ -779,7 +800,7 @@
+         compressed=_compress_rootfs(raw);record={'archive':str(compressed.relative_to(tmp)),'sha256':_sha_file(compressed),'bytes':compressed.stat().st_size}
+         spec['rootfs']=record;safe_by_service[service]['rootfs']={'sha256':record['sha256'],'bytes':record['bytes']}
+     private_path=tmp/'private-spec.json';private_path.write_text(json.dumps(private,ensure_ascii=False,separators=(',',':')));os.chmod(private_path,0o600)
+-    manifest={'project_slug':slug,'source_kind':'linked-compose','source_digest':current['source_digest'],'source_commit':commit,'edge_service':current['edge_service'],'edge_port':int(current['edge_port']),'services':sorted(safe_services,key=lambda x:x['service']),'private_spec_sha256':_sha_file(private_path),'artifact_bytes':sum(item.get('bytes',0) for svc in safe_services for item in (svc.get('mounts') or [])+(svc.get('rootfs_overlays') or []))+sum(int((svc.get('rootfs') or {}).get('bytes') or 0) for svc in safe_services)}
++    manifest={'project_slug':slug,'source_kind':'linked-compose','source_digest':current['source_digest'],'source_commit':commit,'edge_service':current['edge_service'],'edge_port':int(current['edge_port']),'services':sorted(safe_services,key=lambda x:x['service']),'private_spec_sha256':_sha_file(private_path),'artifact_bytes':sum(item.get('bytes',0) for svc in safe_services for item in (svc.get('mounts') or [])+(svc.get('rootfs_overlays') or []))+sum(int((svc.get('rootfs') or {}).get('bytes') or 0) for svc in safe_services),'sourceEnvironmentValuesIncluded':False if slug=='agenda-unica' else True,'sourceWritableVolumeDataIncluded':False if slug=='agenda-unica' else True}
+     snapshot_digest=hashlib.sha256(canonical(manifest)).hexdigest();(tmp/'manifest.json').write_text(json.dumps(manifest,ensure_ascii=False,sort_keys=True,indent=2)+'\n');os.chmod(tmp/'manifest.json',0o600)
+     if root.exists():shutil.rmtree(tmp,ignore_errors=True)
+     else:os.replace(tmp,root);os.chmod(root,0o700)
+@@ -793,6 +814,23 @@
      docker(*command,timeout=900)
  
  
@@ -54,7 +106,7 @@
  def _health_options(health:dict)->list[str]:
      test=health.get('Test') or []
      if not test:return []
-@@ -848,15 +872,32 @@
+@@ -848,15 +886,32 @@
      docker('network','create','--internal','--label',f'org.cloudiff.deployment={deployment_id}','--label',f'org.cloudiff.environment={environment}','--label',f'org.cloudiff.project={slug}',network,timeout=30)
      needs_egress=any(bool(item.get('requires_egress')) for item in (private.get('services') or []));egress=egress_network_name(deployment_id)
      if needs_egress:docker('network','create','--label',f'org.cloudiff.deployment={deployment_id}','--label',f'org.cloudiff.environment={environment}','--label',f'org.cloudiff.project={slug}',egress,timeout=30)
@@ -89,7 +141,7 @@
                      target=runtime_service/f'bind-{index}';_extract_tar(archive,target);source=target/str(mount.get('source_name') or '')
                      if not source.exists():raise DeploymentError('compose_snapshot_restore_failed','Bind restaurado não existe.',502,{'service':service,'destination':dest})
                      mount_args.extend(['--mount',f'type=bind,src={source},dst={dest}'+('' if rw else ',readonly')])
-@@ -866,7 +907,16 @@
+@@ -866,7 +921,16 @@
                  if '=' in str(item):key,value=str(item).split('=',1);env[key]=value
              approved=variables.get(service) or {}
              if not isinstance(approved,dict):raise DeploymentError('invalid_variables','Variáveis por serviço inválidas.',400,{'service':service})
@@ -107,7 +159,7 @@
              path=env_file(deployment_id,service,env)
              command=['create','--name',name,'--network',network,'--network-alias',service,'--restart','unless-stopped','--env-file',str(path),'--label',f'org.cloudiff.deployment={deployment_id}','--label',f'org.cloudiff.environment={environment}','--label',f'org.cloudiff.project={slug}','--label',f'org.cloudiff.service={service}','--label',f'org.cloudiff.snapshot={snapshot_id}']
              if spec.get('read_only'):command.append('--read-only')
-@@ -910,9 +960,22 @@
+@@ -910,9 +974,22 @@
          connection=db();connection.execute('insert into deployments(deployment_id,project_slug,environment,build_job_id,plan_digest,build_plan_digest,config_revision,config_digest,toolchain_digest,archive_sha256,variables_digest,status,services_json,routes_json,error_json,created_at,updated_at,snapshot_id) values(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',(deployment_id,slug,environment,snapshot_id,plan,snapshot['snapshot_digest'],config_revision,config_digest,toolchain_digest,snapshot['snapshot_digest'],variables_digest,'running',json.dumps(services,separators=(',',':')),json.dumps(routes,separators=(',',':')),'{}',now,now,snapshot_id));connection.commit();connection.close()
          runtime_configuration={'buildEnvironmentDigest':'','runtimeEnvironmentDigest':str(payload.get('runtime_environment_digest') or variables_digest),'environmentDigest':str(payload.get('environment_digest') or variables_digest),'buildJobId':snapshot_id}
          _runtime_state_record({'project_slug':slug,'environment':environment,'deployment_id':deployment_id,'config_revision':config_revision,'config_digest':config_digest,'toolchain_digest':toolchain_digest,'build_job_id':snapshot_id,'variables':variables},runtime_configuration,'running')
