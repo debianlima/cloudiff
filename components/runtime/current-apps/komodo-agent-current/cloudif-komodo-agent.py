@@ -3241,6 +3241,80 @@ def _cloudif_v132_local_web_health(project, wait_seconds=90):
     return last
 
 
+
+def _cloudif_agenda_w1_protected_deploy(expected_sha="", allow_stack_mismatch=False):
+    project="agenda-unica"
+    native=Path("/srv/cloudif/preview-workspaces/p1020/native-w1")
+    runtime=Path("/srv/cloudif/preview-workspaces/p1020/runtime")
+    env=runtime/"w1-native.env"
+    compose=native/"cloudiff-w1.compose.yaml"
+    stack_dir=Path("/etc/komodo/stacks/cloudif-agenda-unica")
+    stack_compose=stack_dir/"cloudiff-w1.compose.yaml"
+    stack_env=stack_dir/".cloudiff"/"w1.env"
+    try:
+        if not native.is_dir() or not env.is_file() or not compose.is_file() or not stack_compose.is_file():
+            return {"ok":False,"operation":"agenda_w1_protected_deploy","error":"required_path_missing"}
+        if stack_env.resolve(strict=True)!=env.resolve(strict=True):
+            return {"ok":False,"operation":"agenda_w1_protected_deploy","error":"protected_env_binding_mismatch"}
+        st=env.stat()
+        if (st.st_mode & 0o777)!=0o600 or st.st_uid!=0:
+            return {"ok":False,"operation":"agenda_w1_protected_deploy","error":"protected_env_permissions_invalid"}
+        if not allow_stack_mismatch and compose.read_bytes()!=stack_compose.read_bytes():
+            return {"ok":False,"operation":"agenda_w1_protected_deploy","error":"compose_checkout_drift"}
+        native_sha=subprocess.check_output(["git","-C",str(native),"rev-parse","HEAD"],text=True,timeout=30).strip()
+        stack_sha=subprocess.check_output(["git","-C",str(stack_dir),"rev-parse","HEAD"],text=True,timeout=30).strip()
+        if expected_sha and not native_sha.startswith(str(expected_sha)):
+            return {"ok":False,"operation":"agenda_w1_protected_deploy","error":"native_head_mismatch"}
+        if not allow_stack_mismatch and native_sha!=stack_sha:
+            return {"ok":False,"operation":"agenda_w1_protected_deploy","error":"stack_head_mismatch"}
+        tag=native_sha[:12]
+        env_tag=""
+        for line in env.read_text().splitlines():
+            if line.startswith("W1_IMAGE_TAG="):
+                env_tag=line.split("=",1)[1].strip()
+        if env_tag!=tag or not re.fullmatch(r"[a-f0-9]{12}",tag):
+            return {"ok":False,"operation":"agenda_w1_protected_deploy","error":"image_tag_mismatch"}
+        expected={
+            "api":f"cloudif/p1020-preview-api-secure:{tag}",
+            "web":f"cloudif/p1020-preview-web:{tag}",
+        }
+        for image in expected.values():
+            check=subprocess.run(["docker","image","inspect",image],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,timeout=30)
+            if check.returncode:
+                return {"ok":False,"operation":"agenda_w1_protected_deploy","error":"expected_image_missing","tag":tag}
+        validate=subprocess.run(["docker","compose","--env-file",str(env),"-p","cloudif-agenda-unica","-f",str(compose),"config","-q"],stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True,timeout=90)
+        if validate.returncode:
+            return {"ok":False,"operation":"agenda_w1_protected_deploy","error":"compose_validation_failed","tag":tag}
+        db="cloudif-agenda-unica-db-1"
+        db_id=subprocess.check_output(["docker","inspect","-f","{{.Id}}",db],text=True,timeout=30).strip()
+        db_mount=subprocess.check_output(["docker","inspect","-f",'{{range .Mounts}}{{if eq .Destination "/var/lib/postgresql/data"}}{{.Name}}{{end}}{{end}}',db],text=True,timeout=30).strip()
+        up=subprocess.run(["docker","compose","--env-file",str(env),"-p","cloudif-agenda-unica","-f",str(compose),"up","-d","--no-deps","--no-build","--force-recreate","api","web"],stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True,timeout=300)
+        if up.returncode:
+            return {"ok":False,"operation":"agenda_w1_protected_deploy","error":"compose_up_failed","tag":tag}
+        deadline=time.time()+180
+        observed={}
+        while time.time()<deadline:
+            ready=True
+            for service,image in expected.items():
+                name=f"cloudif-agenda-unica-{service}-1"
+                raw=json.loads(subprocess.check_output(["docker","inspect",name],text=True,timeout=30))[0]
+                state=raw.get("State") or {};health=(state.get("Health") or {}).get("Status") or ""
+                active=str((raw.get("Config") or {}).get("Image") or "")
+                observed[service]={"running":bool(state.get("Running")),"health":health,"image":active}
+                if not state.get("Running") or health!="healthy" or active!=image:ready=False
+            if ready:break
+            time.sleep(3)
+        else:
+            return {"ok":False,"operation":"agenda_w1_protected_deploy","error":"runtime_identity_or_health_failed","tag":tag,"services":observed}
+        after_db_id=subprocess.check_output(["docker","inspect","-f","{{.Id}}",db],text=True,timeout=30).strip()
+        after_db_mount=subprocess.check_output(["docker","inspect","-f",'{{range .Mounts}}{{if eq .Destination "/var/lib/postgresql/data"}}{{.Name}}{{end}}{{end}}',db],text=True,timeout=30).strip()
+        db_state=subprocess.check_output(["docker","inspect","-f","{{.State.Status}}/{{.State.Health.Status}}",db],text=True,timeout=30).strip()
+        if after_db_id!=db_id or after_db_mount!=db_mount or db_state!="running/healthy":
+            return {"ok":False,"operation":"agenda_w1_protected_deploy","error":"database_identity_changed","tag":tag}
+        return {"ok":True,"operation":"agenda_w1_protected_deploy","project":project,"sha":native_sha,"tag":tag,"databasePreserved":True,"rollbackMode":bool(allow_stack_mismatch),"services":observed,"secretValuesIncluded":False}
+    except Exception as exc:
+        return {"ok":False,"operation":"agenda_w1_protected_deploy","error":"protected_deploy_exception","detail":type(exc).__name__}
+
 def cloudif_v132_project_deploy_full(handler):
     payload = _cloudif_v131_read_json(handler)
 
@@ -3335,19 +3409,27 @@ def cloudif_v132_project_deploy_full(handler):
             })
 
     local_after_rebuild = {"ok": False}
+    agenda_protected = {"ok": False}
+    if project == "agenda-unica" and deploy and not force_rebuild:
+        agenda_protected = _cloudif_agenda_w1_protected_deploy(repo_latest or stack_latest or "")
+        actions.append(agenda_protected)
+        if not agenda_protected.get("ok"):
+            return _cloudif_v131_send_json(handler, 500, {"ok":False,"error":"agenda_w1_protected_deploy_failed","project":project,"repo_id":repo_id,"stack_id":stack_id,"actions":actions,"protected_deploy":agenda_protected})
     if force_rebuild:
         local_after_rebuild = _cloudif_v132_local_web_health(project, wait_seconds=int(payload.get("local_health_wait_seconds", 90)))
         actions.append({"operation":"local_web_health","ok":bool(local_after_rebuild.get("ok")),"detail":local_after_rebuild})
         if not local_after_rebuild.get("ok"):
             return _cloudif_v131_send_json(handler, 500, {"ok":False,"error":"local_web_health_failed","project":project,"repo_id":repo_id,"stack_id":stack_id,"actions":actions,"local_health":local_after_rebuild})
-    elif deploy:
+    elif deploy and project != "agenda-unica":
         deploy_stack = _cloudif_v131_core_call("execute", "DeployStack", {"stack": stack_id}, timeout=60)
         actions.append(deploy_stack)
         _cloudif_v131_wait(payload.get("wait_after_stack_deploy", 3))
 
     poll_snapshots = []
 
-    if force_rebuild and local_after_rebuild.get("ok"):
+    if agenda_protected.get("ok"):
+        final_status={"project":project,"repo_id":repo_id,"stack_id":stack_id,"deploy_status":"completed","protected_deploy":agenda_protected}
+    elif force_rebuild and local_after_rebuild.get("ok"):
         final_status={"project":project,"repo_id":repo_id,"stack_id":stack_id,"deploy_status":"completed","local_reconciled":True,"local_health":local_after_rebuild}
     elif wait_for_completion:
         final_status, poll_snapshots = _cloudif_v132_wait_for_completion(
