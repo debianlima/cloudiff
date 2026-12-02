@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 from __future__ import annotations
 
+import fcntl
 import hashlib
 import hmac
 import json
@@ -391,6 +392,32 @@ def _publication_bridge_config(status:dict,runtime_host:str='',expected_project:
     lines.extend(['  }','}']);return '\n'.join(lines)+'\n'
 
 
+def _reconcile_existing_bridge_config(name:str,config:Path,desired:str,running:bool)->bool:
+    # Single-file bind mount: keep the inode; ownership/image already checked by the caller.
+    if not config.is_file() or config.is_symlink():
+        raise DeploymentError('publication_bridge_config_missing','Configuração existente não comprovada.',409)
+    with config.open('r+b') as stream:
+        fcntl.flock(stream,fcntl.LOCK_EX)
+        before=stream.read();after=desired.encode('utf-8')
+        if before==after:return False
+        if not running:
+            raise DeploymentError('publication_bridge_config_offline','Reconciliação offline exige manutenção autorizada.',409)
+        def write(data):
+            stream.seek(0);stream.write(data);stream.truncate();stream.flush();os.fsync(stream.fileno())
+        def reload():
+            docker('exec',name,'nginx','-t',timeout=15)
+            docker('exec',name,'nginx','-s','reload',timeout=15)
+        try:
+            write(after);reload()
+        except Exception:
+            write(before)
+            try:reload()
+            except Exception as exc:
+                raise DeploymentError('publication_bridge_rollback_failed','Rollback requer intervenção do operador.',503) from exc
+            raise
+        return True
+
+
 def ensure_publication_bridge(payload:Any)->dict:
     allowed={'project_slug','deployment_id','public_number','stage','number','runtime_host'}
     if not isinstance(payload,dict) or not set(payload).issubset(allowed) or not {'project_slug','deployment_id','public_number','stage','number'}.issubset(payload):raise DeploymentError('invalid_publication_bridge_request','Pedido de bridge inválido.',400)
@@ -402,14 +429,17 @@ def ensure_publication_bridge(payload:Any)->dict:
     if status.get('status')!='running' or status.get('project_slug')!=slug or status.get('environment')!=expected_environment:raise DeploymentError('publication_bridge_deployment_mismatch','Deploy não corresponde ao estágio de publicação.',409)
     image=inspect_image(PUBLICATION_BRIDGE_IMAGE_REF)
     if str(image.get('Id') or '')!=PUBLICATION_BRIDGE_IMAGE_ID:raise DeploymentError('publication_bridge_image_mismatch','Imagem do bridge diverge do digest homologado.',409)
-    name=publication_bridge_name(public_number,stage,number);network=network_name(deployment_id);root=PUBLICATION_BRIDGE_ROOT/name;config=root/'nginx.conf';root.mkdir(parents=True,exist_ok=True);config.write_text(_publication_bridge_config(status,runtime_host,slug,deployment_id));os.chmod(config,0o644)
+    name=publication_bridge_name(public_number,stage,number);network=network_name(deployment_id);root=PUBLICATION_BRIDGE_ROOT/name;config=root/'nginx.conf';root.mkdir(parents=True,exist_ok=True);desired=_publication_bridge_config(status,runtime_host,slug,deployment_id)
     labels={'org.cloudiff.publication-bridge':'true','org.cloudiff.project':slug,'org.cloudiff.deployment':deployment_id,'org.cloudiff.public-number':str(public_number),'org.cloudiff.stage':stage,'org.cloudiff.stage-number':str(number),'org.cloudiff.runtime-host':runtime_host}
     existing=docker('inspect',name,timeout=30,check=False)
     if existing.returncode==0:
         row=(json.loads(existing.stdout or '[]') or [{}])[0];current=(row.get('Config') or {}).get('Labels') or {}
         if any(str(current.get(k) or '')!=v for k,v in labels.items()) or str(row.get('Image') or '')!=PUBLICATION_BRIDGE_IMAGE_ID:raise DeploymentError('publication_bridge_conflict','Bridge existente diverge do deployment aprovado.',409)
-        if not bool((row.get('State') or {}).get('Running')):docker('start',name,timeout=30)
+        running=bool((row.get('State') or {}).get('Running'))
+        _reconcile_existing_bridge_config(name,config,desired,running)
+        if not running:docker('start',name,timeout=30)
         return {'ok':True,'bridge':name,'deployment_id':deployment_id,'public_number':public_number,'stage':stage,'number':number,'image_id':PUBLICATION_BRIDGE_IMAGE_ID,'published_ports':[],'read_only':True,'user':'101:101','capabilities':['NET_BIND_SERVICE'],'idempotent':True}
+    config.write_text(desired);os.chmod(config,0o644)
     command=['run','-d','--name',name,'--user','101:101','--read-only','--tmpfs','/tmp:rw,noexec,nosuid,size=32m,uid=101,gid=101,mode=1777','--cap-drop','ALL','--cap-add','NET_BIND_SERVICE','--security-opt','no-new-privileges','--pids-limit','128','--memory','128m','--cpus','0.25','--restart','unless-stopped','--network',network]
     for k,v in labels.items():command.extend(['--label',k+'='+v])
     command.extend(['--mount',f'type=bind,src={config},dst=/etc/nginx/nginx.conf,readonly',PUBLICATION_BRIDGE_IMAGE_REF]);docker(*command,timeout=60)

@@ -67,6 +67,42 @@ class MultiserviceDeploymentExecutorTests(unittest.TestCase):
         self.assertIn(name+':3000',config)
         self.assertNotIn('http://api:3000',config)
 
+    def test_bridge_reconcile_rewrites_config_in_place_and_reloads(self):
+        nl=chr(10)
+        with tempfile.TemporaryDirectory() as t:
+            cfg=Path(t)/'nginx.conf';cfg.write_text('old-config'+nl);ino=cfg.stat().st_ino
+            calls=[]
+            def fake_docker(*args,timeout=90,check=True):
+                calls.append(args);return subprocess.CompletedProcess(args,0,'','')
+            with patch.object(self.module,'docker',side_effect=fake_docker):
+                changed=self.module._reconcile_existing_bridge_config('bridge-name',cfg,'new-config'+nl,True)
+            self.assertTrue(changed);self.assertEqual(cfg.read_text(),'new-config'+nl)
+            self.assertEqual(cfg.stat().st_ino,ino)
+            self.assertIn(('exec','bridge-name','nginx','-t'),[c[:4] for c in calls])
+            self.assertIn(('exec','bridge-name','nginx','-s','reload'),[c[:5] for c in calls])
+
+    def test_bridge_reconcile_rolls_back_on_reload_failure(self):
+        nl=chr(10)
+        with tempfile.TemporaryDirectory() as t:
+            cfg=Path(t)/'nginx.conf';cfg.write_text('old-config'+nl)
+            def fake_docker(*args,timeout=90,check=True):
+                if args[:3]==('exec','bridge-name','nginx') and '-t' in args:raise self.module.DeploymentError('nginx_test_failed','x',502)
+                return subprocess.CompletedProcess(args,0,'','')
+            with patch.object(self.module,'docker',side_effect=fake_docker):
+                with self.assertRaises(self.module.DeploymentError):self.module._reconcile_existing_bridge_config('bridge-name',cfg,'bad-config'+nl,True)
+            self.assertEqual(cfg.read_text(),'old-config'+nl)
+
+    def test_bridge_reconcile_offline_or_identical_is_safe(self):
+        nl=chr(10)
+        with tempfile.TemporaryDirectory() as t:
+            cfg=Path(t)/'nginx.conf';cfg.write_text('same'+nl)
+            with patch.object(self.module,'docker') as d:
+                self.assertFalse(self.module._reconcile_existing_bridge_config('b',cfg,'same'+nl,True))
+                d.assert_not_called()
+            with self.assertRaises(self.module.DeploymentError):
+                self.module._reconcile_existing_bridge_config('b',cfg,'other'+nl,False)
+            self.assertEqual(cfg.read_text(),'same'+nl)
+
     def test_executor_sqlite_uses_wal_and_long_busy_timeout(self):
         con=self.module.db()
         self.assertEqual(con.execute('pragma journal_mode').fetchone()[0].lower(),'wal')
