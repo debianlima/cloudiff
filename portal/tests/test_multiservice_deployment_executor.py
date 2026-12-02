@@ -103,6 +103,43 @@ class MultiserviceDeploymentExecutorTests(unittest.TestCase):
                 self.module._reconcile_existing_bridge_config('b',cfg,'other'+nl,False)
             self.assertEqual(cfg.read_text(),'same'+nl)
 
+    def test_preview_bridge_mount_accepts_only_owned_readonly_file(self):
+        with tempfile.TemporaryDirectory() as t:
+            root=Path(t)/'bridge';root.mkdir();cfg=root/'nginx.conf';cfg.write_text('x')
+            good={'Mounts':[{'Destination':'/etc/nginx/nginx.conf','Source':str(cfg),'Type':'bind','RW':False}]}
+            self.assertEqual(self.module._preview_bridge_config_mount(good,root),cfg)
+            for mutate in ('rw','external','symlink','dup'):
+                row={'Mounts':[{'Destination':'/etc/nginx/nginx.conf','Source':str(cfg),'Type':'bind','RW':False}]}
+                if mutate=='rw':row['Mounts'][0]['RW']=True
+                if mutate=='external':
+                    other=Path(t)/'out';other.mkdir();f=other/'nginx.conf';f.write_text('y');row['Mounts'][0]['Source']=str(f)
+                if mutate=='symlink':
+                    link=root/'link.conf';link.symlink_to(cfg);row['Mounts'][0]['Source']=str(link)
+                if mutate=='dup':row['Mounts'].append(dict(row['Mounts'][0]))
+                with self.subTest(mutate=mutate):
+                    with self.assertRaises(self.module.DeploymentError):self.module._preview_bridge_config_mount(row,root)
+
+    def test_idempotent_preview_bridge_reconciles_mounted_config(self):
+        with tempfile.TemporaryDirectory() as t:
+            root=Path(t)/'cloudif-p1020-w3-preview-web';root.mkdir()
+            cfg=root/'nginx.conf';cfg.write_text('drifted')
+            name='cloudif-p1020-w3-preview-web'
+            labels={'org.cloudiff.source-preview-bridge':'true','org.cloudiff.project':'agenda-unica','org.cloudiff.public-number':'1020','org.cloudiff.stage':'preview','org.cloudiff.stage-number':'3','org.cloudiff.source-digest':'d'*64}
+            row={'Id':'a'*64,'Config':{'Labels':labels},'State':{'Running':True},'Mounts':[{'Destination':'/etc/nginx/nginx.conf','Source':str(cfg),'Type':'bind','RW':False}],'NetworkSettings':{'Networks':{'priv':{}}}}
+            edge={'Name':'/agenda-api-1','Config':{'Labels':{'com.docker.compose.service':'api'}},'NetworkSettings':{'Networks':{'priv':{}}}}
+            calls={'reconcile':[]}
+            def fake_reconcile(n,c,desired,running):calls['reconcile'].append((n,str(c),running));return True
+            with patch.multiple(self.module,
+                compose_source_state=lambda slug:{'edge_service':'api','edge_port':8080,'source_digest':'d'*64},
+                _compose_source_rows=lambda slug:('proj','','',[edge]),
+                inspect_image=lambda ref:{'Id':self.module.PUBLICATION_BRIDGE_IMAGE_ID},
+                _reconcile_existing_bridge_config=fake_reconcile,
+                PUBLICATION_BRIDGE_ROOT=Path(t)):
+                with patch.object(self.module,'docker',return_value=subprocess.CompletedProcess([],0,json.dumps([row]),'')):
+                    out=self.module.ensure_source_preview_bridge({'project_slug':'agenda-unica','public_number':1020,'generation':3})
+            self.assertTrue(out['idempotent'])
+            self.assertEqual(calls['reconcile'],[(name,str(cfg),True)])
+
     def test_executor_sqlite_uses_wal_and_long_busy_timeout(self):
         con=self.module.db()
         self.assertEqual(con.execute('pragma journal_mode').fetchone()[0].lower(),'wal')

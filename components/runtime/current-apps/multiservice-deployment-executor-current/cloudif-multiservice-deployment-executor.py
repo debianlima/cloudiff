@@ -453,6 +453,16 @@ def ensure_publication_bridge(payload:Any)->dict:
     return {'ok':True,'bridge':name,'deployment_id':deployment_id,'public_number':public_number,'stage':stage,'number':number,'image_id':PUBLICATION_BRIDGE_IMAGE_ID,'published_ports':[],'read_only':True,'user':'101:101','capabilities':['NET_BIND_SERVICE'],'idempotent':False}
 
 
+def _preview_bridge_config_mount(row:dict,root:Path)->Path:
+    matches=[item for item in row.get('Mounts') or [] if item.get('Destination')=='/etc/nginx/nginx.conf']
+    if len(matches)!=1 or matches[0].get('RW') is not False or matches[0].get('Type')!='bind':
+        raise DeploymentError('source_preview_bridge_mount_invalid','Mount da bridge não comprovado.',409)
+    path=Path(str(matches[0].get('Source') or ''))
+    if path.parent.resolve()!=root.resolve() or path.is_symlink() or not path.is_file():
+        raise DeploymentError('source_preview_bridge_mount_invalid','Arquivo da bridge fora da raiz esperada.',409)
+    return path
+
+
 def ensure_source_preview_bridge(payload:Any)->dict:
     if not isinstance(payload,dict) or set(payload)!={'project_slug','public_number','generation'}:raise DeploymentError('invalid_source_preview_bridge_request','Pedido de bridge W1 inválido.',400)
     slug=str(payload.get('project_slug') or '').strip().lower();public_number=int(payload.get('public_number') or 0);generation=int(payload.get('generation') or 0)
@@ -473,7 +483,7 @@ def ensure_source_preview_bridge(payload:Any)->dict:
     if str(image.get('Id') or '')!=PUBLICATION_BRIDGE_IMAGE_ID:raise DeploymentError('publication_bridge_image_mismatch','Imagem do bridge diverge do digest homologado.',409)
     name=f'cloudif-p{public_number}-w{generation}-preview-web';root=PUBLICATION_BRIDGE_ROOT/name;config=root/'nginx.conf';root.mkdir(parents=True,exist_ok=True)
     edge_name=str(edge_row.get('Name') or '').lstrip('/')
-    config.write_text(_publication_bridge_config({'services':[{'service':edge_service,'port':edge_port,'container_name':edge_name}],'routes':[{'pathPrefix':'/','service':edge_service,'stripPrefix':False}]}));os.chmod(config,0o644)
+    desired=_publication_bridge_config({'services':[{'service':edge_service,'port':edge_port,'container_name':edge_name}],'routes':[{'pathPrefix':'/','service':edge_service,'stripPrefix':False}]})
     labels={'org.cloudiff.source-preview-bridge':'true','org.cloudiff.project':slug,'org.cloudiff.public-number':str(public_number),'org.cloudiff.stage':'preview','org.cloudiff.stage-number':str(generation),'org.cloudiff.source-digest':str(source.get('source_digest') or '')}
     existing=docker('inspect',name,timeout=30,check=False);legacy=False
     if existing.returncode==0:
@@ -481,8 +491,11 @@ def ensure_source_preview_bridge(payload:Any)->dict:
         same_bridge=current.get('org.cloudiff.source-preview-bridge')=='true' and current.get('org.cloudiff.project')==slug
         legacy=current.get('cloudif.project')==slug and str(current.get('cloudif.public-number') or '')==str(public_number) and current.get('cloudif.stage')=='preview' and str(current.get('cloudif.stage-number') or '')==str(generation)
         if same_bridge and all(str(current.get(k) or '')==v for k,v in labels.items()) and bool((row.get('State') or {}).get('Running')):
+            mounted=_preview_bridge_config_mount(row,root)
+            _reconcile_existing_bridge_config(name,mounted,desired,True)
             return {'ok':True,'bridge':name,'project_slug':slug,'public_number':public_number,'generation':generation,'source_digest':source['source_digest'],'edge_service':edge_service,'edge_port':edge_port,'source_network':source_network,'idempotent':True,'migratedLegacyPreview':False,'secretValuesIncluded':False}
         if not same_bridge and not legacy:raise DeploymentError('source_preview_bridge_conflict','O alias W1 já pertence a outro runtime.',409)
+    config.write_text(desired);os.chmod(config,0o644)
     candidate=name+'-candidate-'+str(source.get('source_digest') or '')[:8]
     docker('rm','-f',candidate,timeout=30,check=False)
     command=['run','-d','--name',candidate,'--user','101:101','--read-only','--tmpfs','/tmp:rw,noexec,nosuid,size=32m,uid=101,gid=101,mode=1777','--cap-drop','ALL','--cap-add','NET_BIND_SERVICE','--security-opt','no-new-privileges','--pids-limit','128','--memory','128m','--cpus','0.25','--restart','unless-stopped','--network',source_network]
