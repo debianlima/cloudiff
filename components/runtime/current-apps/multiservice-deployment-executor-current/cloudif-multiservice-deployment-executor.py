@@ -369,17 +369,21 @@ def publication_bridge_name(public_number:int,stage:str,number:int)->str:
     raise DeploymentError('invalid_publication_stage','Estágio de publicação inválido.',400)
 
 
-def _publication_bridge_config(status:dict,runtime_host:str='')->str:
-    services={str(item.get('service') or ''):int(item.get('port') or 0) for item in status.get('services') or []}
+def _publication_bridge_config(status:dict,runtime_host:str='',expected_project:str='',expected_deployment:str='')->str:
+    services={str(item.get('service') or ''):(int(item.get('port') or 0),str(item.get('container_name') or '')) for item in status.get('services') or []}
     routes=status.get('routes') or []
     if not services or not routes:raise DeploymentError('publication_bridge_contract_invalid','Deploy sem serviços ou rotas para publicação.',409)
     lines=['pid /tmp/nginx.pid;','worker_processes 1;','events { worker_connections 256; }','http {','  access_log off;','  error_log /dev/stderr warn;','  client_body_temp_path /tmp/client_temp;','  proxy_temp_path /tmp/proxy_temp;','  fastcgi_temp_path /tmp/fastcgi_temp;','  uwsgi_temp_path /tmp/uwsgi_temp;','  scgi_temp_path /tmp/scgi_temp;','  client_max_body_size 16m;','  server {','    listen 80;','    location = /__cloudif_bridge_health { default_type application/json; return 200 \'{"ok":true,"service":"cloudif-publication-bridge"}\'; }']
     host_value=runtime_host if runtime_host else '$host';forwarded_host_value=runtime_host if runtime_host else '$host'
     common=['      proxy_http_version 1.1;',f'      proxy_set_header Host {host_value};','      proxy_set_header X-Real-IP $remote_addr;','      proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;','      proxy_set_header X-Forwarded-Proto $http_x_forwarded_proto;',f'      proxy_set_header X-Forwarded-Host {forwarded_host_value};','      proxy_set_header Upgrade $http_upgrade;','      proxy_set_header Connection "upgrade";']
     for route in sorted(routes,key=lambda item:len(str(item.get('pathPrefix') or '')),reverse=True):
-        prefix=str(route.get('pathPrefix') or '');service=str(route.get('service') or '');strip=bool(route.get('stripPrefix',False));port=services.get(service,0)
-        if not prefix.startswith('/') or service not in services or port<1:raise DeploymentError('publication_bridge_route_invalid','Rota de publicação inválida.',409)
-        target=f'http://{service}:{port}'
+        prefix=str(route.get('pathPrefix') or '');service=str(route.get('service') or '');strip=bool(route.get('stripPrefix',False));port,backend=services.get(service,(0,''))
+        if not prefix.startswith('/') or service not in services or port<1 or port>65535:raise DeploymentError('publication_bridge_route_invalid','Rota de publicação inválida.',409)
+        if backend==service or not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.-]{0,126}',backend):
+            raise DeploymentError('publication_bridge_backend_invalid','Destino exclusivo do serviço não foi comprovado.',409)
+        if expected_deployment and backend!=container_name(expected_deployment,service):
+            raise DeploymentError('publication_bridge_backend_invalid','Destino não pertence ao deployment selecionado.',409)
+        target=f'http://{backend}:{port}'
         if prefix=='/':
             lines.append('    location / {');lines.extend(common);lines.append(f'      proxy_pass {target};');lines.append('    }');continue
         exact=prefix.rstrip('/');lines.append(f'    location = {exact} {{');lines.extend(common);lines.append(f'      proxy_pass {target}/;' if strip else f'      proxy_pass {target};');lines.append('    }')
@@ -398,7 +402,7 @@ def ensure_publication_bridge(payload:Any)->dict:
     if status.get('status')!='running' or status.get('project_slug')!=slug or status.get('environment')!=expected_environment:raise DeploymentError('publication_bridge_deployment_mismatch','Deploy não corresponde ao estágio de publicação.',409)
     image=inspect_image(PUBLICATION_BRIDGE_IMAGE_REF)
     if str(image.get('Id') or '')!=PUBLICATION_BRIDGE_IMAGE_ID:raise DeploymentError('publication_bridge_image_mismatch','Imagem do bridge diverge do digest homologado.',409)
-    name=publication_bridge_name(public_number,stage,number);network=network_name(deployment_id);root=PUBLICATION_BRIDGE_ROOT/name;config=root/'nginx.conf';root.mkdir(parents=True,exist_ok=True);config.write_text(_publication_bridge_config(status,runtime_host));os.chmod(config,0o644)
+    name=publication_bridge_name(public_number,stage,number);network=network_name(deployment_id);root=PUBLICATION_BRIDGE_ROOT/name;config=root/'nginx.conf';root.mkdir(parents=True,exist_ok=True);config.write_text(_publication_bridge_config(status,runtime_host,slug,deployment_id));os.chmod(config,0o644)
     labels={'org.cloudiff.publication-bridge':'true','org.cloudiff.project':slug,'org.cloudiff.deployment':deployment_id,'org.cloudiff.public-number':str(public_number),'org.cloudiff.stage':stage,'org.cloudiff.stage-number':str(number),'org.cloudiff.runtime-host':runtime_host}
     existing=docker('inspect',name,timeout=30,check=False)
     if existing.returncode==0:
@@ -438,7 +442,8 @@ def ensure_source_preview_bridge(payload:Any)->dict:
     image=inspect_image(PUBLICATION_BRIDGE_IMAGE_REF)
     if str(image.get('Id') or '')!=PUBLICATION_BRIDGE_IMAGE_ID:raise DeploymentError('publication_bridge_image_mismatch','Imagem do bridge diverge do digest homologado.',409)
     name=f'cloudif-p{public_number}-w{generation}-preview-web';root=PUBLICATION_BRIDGE_ROOT/name;config=root/'nginx.conf';root.mkdir(parents=True,exist_ok=True)
-    config.write_text(_publication_bridge_config({'services':[{'service':edge_service,'port':edge_port}],'routes':[{'pathPrefix':'/','service':edge_service,'stripPrefix':False}]}));os.chmod(config,0o644)
+    edge_name=str(edge_row.get('Name') or '').lstrip('/')
+    config.write_text(_publication_bridge_config({'services':[{'service':edge_service,'port':edge_port,'container_name':edge_name}],'routes':[{'pathPrefix':'/','service':edge_service,'stripPrefix':False}]}));os.chmod(config,0o644)
     labels={'org.cloudiff.source-preview-bridge':'true','org.cloudiff.project':slug,'org.cloudiff.public-number':str(public_number),'org.cloudiff.stage':'preview','org.cloudiff.stage-number':str(generation),'org.cloudiff.source-digest':str(source.get('source_digest') or '')}
     existing=docker('inspect',name,timeout=30,check=False);legacy=False
     if existing.returncode==0:
@@ -456,7 +461,7 @@ def ensure_source_preview_bridge(payload:Any)->dict:
     deadline=time.time()+45
     while time.time()<deadline:
         health=docker('exec',candidate,'wget','-qO-','http://127.0.0.1/__cloudif_bridge_health',timeout=5,check=False)
-        upstream=docker('exec',candidate,'wget','-qO-','--timeout=5',f'http://{edge_service}:{edge_port}/',timeout=8,check=False)
+        upstream=docker('exec',candidate,'wget','-qO-','--timeout=5',f'http://{edge_name}:{edge_port}/',timeout=8,check=False)
         if health.returncode==0 and '"ok":true' in health.stdout and upstream.returncode==0:break
         time.sleep(.5)
     else:docker('rm','-f',candidate,timeout=30,check=False);raise DeploymentError('source_preview_bridge_health_failed','Bridge W1 não conseguiu alcançar o serviço web do Compose.',409)

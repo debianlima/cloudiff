@@ -50,6 +50,23 @@ class MultiserviceDeploymentExecutorTests(unittest.TestCase):
             'org.cloudiff.toolchain-digest':'a'*64,'org.cloudiff.archive-sha256':'f'*64,'org.cloudiff.application-digest':digest,
         }}}
 
+    def test_bridge_refuses_unowned_or_generic_service_backend(self):
+        status={'services':[{'service':'api','port':3000,'container_name':'api'}],
+                'routes':[{'pathPrefix':'/','service':'api'}]}
+        with self.assertRaises(self.module.DeploymentError):
+            self.module._publication_bridge_config(status)
+        status['services'][0]['container_name']='cloudif-dep-'+'b'*24+'-api'
+        with self.assertRaises(self.module.DeploymentError):
+            self.module._publication_bridge_config(status,expected_project='agenda-unica',expected_deployment='dep_'+'a'*24)
+
+    def test_bridge_routes_only_to_project_deployment_container(self):
+        name='cloudif-dep-'+'a'*24+'-api'
+        status={'services':[{'service':'api','port':3000,'container_name':name}],
+                'routes':[{'pathPrefix':'/','service':'api'}]}
+        config=self.module._publication_bridge_config(status,expected_project='agenda-unica',expected_deployment='dep_'+'a'*24)
+        self.assertIn(name+':3000',config)
+        self.assertNotIn('http://api:3000',config)
+
     def test_executor_sqlite_uses_wal_and_long_busy_timeout(self):
         con=self.module.db()
         self.assertEqual(con.execute('pragma journal_mode').fetchone()[0].lower(),'wal')
