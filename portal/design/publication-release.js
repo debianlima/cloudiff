@@ -116,12 +116,20 @@
     if (!job) return '';
     const labels = {
       homologation_candidate: 'Preparando Homologação',
-      production_release: 'Publicando em Produção'
+      production_release: 'Publicando em Produção',
+      history_prepare: 'Preparando versão histórica'
     };
     if (job.status === 'failed') {
       return `<div class="release-note"><strong>Falha na última operação.</strong><span>${esc(job.message || 'A operação não foi concluída.')}</span></div>`;
     }
     if (!['queued', 'running'].includes(job.status)) return '';
+    if (job.operation === 'history_prepare') {
+      const position = Math.max(0, Number(job.queuePosition || 0));
+      const queueStatus = job.status === 'queued' && position > 0
+        ? `Posição ${position} na fila global`
+        : 'Preparando versão histórica';
+      return `<div class="release-job" role="status" aria-live="polite"><div class="release-job-head"><strong>${esc(labels[job.operation])}</strong><span>${esc(queueStatus)}</span></div><span>${esc(job.message || 'Aguardando preparo…')}</span><progress aria-label="${esc(queueStatus)}"></progress></div>`;
+    }
     const percent = jobProgressPercent(job);
     return `<div class="release-job"><div class="release-job-head"><strong>${esc(labels[job.operation] || 'Operação em andamento')}</strong><span class="release-job-percent">${percent}%</span></div><span>${esc(job.message || 'Processando…')}</span><progress max="100" value="${percent}" aria-label="Progresso ${percent}%"></progress></div>`;
   }

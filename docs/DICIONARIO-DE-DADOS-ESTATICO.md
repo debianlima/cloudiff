@@ -1,6 +1,6 @@
 # Dicionário de dados estático
 
-Foram encontradas **283 declarações de tabela** no código versionado. Este catálogo é estático; o schema efetivo de produção deve ser confirmado por migração e `PRAGMA table_info`.
+Foram encontradas **285 declarações de tabela** no código versionado. Este catálogo é estático; o schema efetivo de produção deve ser confirmado por migração e `PRAGMA table_info`.
 
 | Tabela | Definida em | DDL observado |
 |---|---|---|
@@ -103,6 +103,7 @@ Foram encontradas **283 declarações de tabela** no código versionado. Este ca
 | `project_acl` | [`components/control-plane/usr/local/sbin/cloudif-control-plane-sync.py`](../components/control-plane/usr/local/sbin/cloudif-control-plane-sync.py) | `create table project_acl(project_id text not null,subject_type text not null,subject text not null,role text not null default 'viewer',primary key(project_id,subject_type,subject))` |
 | `project_acl` | [`components/control-plane/usr/local/sbin/cloudif-portal-refresh-cache.py`](../components/control-plane/usr/local/sbin/cloudif-portal-refresh-cache.py) | `CREATE TABLE IF NOT EXISTS project_acl( id INTEGER PRIMARY KEY AUTOINCREMENT, slug TEXT, subject_type TEXT, subject TEXT, UNIQUE(slug, subject_type, subject) )` |
 | `project_acl` | [`portal/legacy/cloudif-admin-portal-base.py`](../portal/legacy/cloudif-admin-portal-base.py) | `CREATE TABLE IF NOT EXISTS project_acl( id INTEGER PRIMARY KEY AUTOINCREMENT, slug TEXT, subject_type TEXT, subject TEXT, UNIQUE(slug, subject_type, subject) )` |
+| `project_acl` | [`portal/tests/test_history_prepare_queue.py`](../portal/tests/test_history_prepare_queue.py) | `create table project_acl(slug text, subject_type text, subject text)` |
 | `project_acl` | [`portal/tests/test_overview_sites.py`](../portal/tests/test_overview_sites.py) | `CREATE TABLE project_acl (slug TEXT, subject_type TEXT, subject TEXT)` |
 | `project_acl` | [`portal/tests/test_project_config_reconciler_behavior.py`](../portal/tests/test_project_config_reconciler_behavior.py) | `create table project_acl( project_id text, subject_type text, subject text, role text )` |
 | `project_acl` | [`portal/tests/test_project_environment_web_api.py`](../portal/tests/test_project_environment_web_api.py) | `create table project_acl(project_id text,subject_type text,subject text,role text)` |
@@ -169,6 +170,7 @@ Foram encontradas **283 declarações de tabela** no código versionado. Este ca
 | `projects` | [`components/control-plane/usr/local/sbin/cloudif-portal-refresh-cache.py`](../components/control-plane/usr/local/sbin/cloudif-portal-refresh-cache.py) | `CREATE TABLE IF NOT EXISTS projects( slug TEXT PRIMARY KEY, name TEXT, tenant TEXT, owner TEXT, description TEXT, repo_url TEXT, komodo_status TEXT DEFAULT 'not_configured', created_at TEXT, updated_at TEXT )` |
 | `projects` | [`portal/legacy/cloudif-admin-portal-base.py`](../portal/legacy/cloudif-admin-portal-base.py) | `CREATE TABLE IF NOT EXISTS projects( slug TEXT PRIMARY KEY, name TEXT, tenant TEXT, owner TEXT, description TEXT, repo_url TEXT, komodo_status TEXT DEFAULT 'not_configured', created_at TEXT, updated_at TEXT )` |
 | `projects` | [`portal/tests/test_grouped_resources.py`](../portal/tests/test_grouped_resources.py) | `create table projects(slug text primary key, owner text, tenant text)` |
+| `projects` | [`portal/tests/test_history_prepare_queue.py`](../portal/tests/test_history_prepare_queue.py) | `create table projects(slug text primary key, owner text, created_by text, tenant text)` |
 | `projects` | [`portal/tests/test_initial_publication_immutable_recovery.py`](../portal/tests/test_initial_publication_immutable_recovery.py) | `create table projects(slug text primary key,status text,komodo_status text,updated_at text)` |
 | `projects` | [`portal/tests/test_overview_sites.py`](../portal/tests/test_overview_sites.py) | `CREATE TABLE projects (slug TEXT, name TEXT, owner TEXT, status TEXT, tenant TEXT)` |
 | `projects` | [`portal/tests/test_project_access_telemetry_contract.py`](../portal/tests/test_project_access_telemetry_contract.py) | `create table projects(slug text,name text,tenant text,status text)` |

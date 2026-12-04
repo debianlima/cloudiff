@@ -972,7 +972,7 @@ def _install() -> None:
                         elif operation=='homologators':result=publications.set_homologators(slug,user,payload.get('usernames') if isinstance(payload.get('usernames'),list) else [])
                         elif operation=='permissions':result=publications.set_publication_permissions(slug,user,payload.get('entries') if isinstance(payload.get('entries'),list) else [])
                         elif operation=='production/publish':result=publications.enqueue_authorized_publication(slug,int(payload.get('candidateNumber') or 0),user)
-                        elif operation=='production/history/prepare':result=publications.historical_publication_prepare(slug,int(payload.get('publicationNumber') or 0),user)
+                        elif operation=='production/history/prepare':result=publications.enqueue_history_prepare(slug,int(payload.get('publicationNumber') or 0),user)
                         elif operation=='production/history/stop':result=publications.historical_publication_stop(slug,int(payload.get('publicationNumber') or 0),user)
                         elif operation=='production/history/delete':result=publications.historical_publication_delete_runtime(slug,int(payload.get('publicationNumber') or 0),user)
                         elif operation=='production/approval/request':result=publications.request_production_activation(slug,int(payload.get('candidateNumber') or 0),user,str(payload.get('reason') or 'Publicar candidato homologado em Produção'))
