@@ -22,6 +22,7 @@ def clean_general_publication_body(body: str) -> str:
             )
             slug = unescape(slug_input.group(1)).strip() if slug_input else ""
 
+        identity = balanced_element_by_class(card, "dl", "publication-identity")
         active = balanced_element_by_class(card, "div", "publication-active-card")
         site_match = (
             re.search(
@@ -73,7 +74,7 @@ def clean_general_publication_body(body: str) -> str:
             f'<div class="publication-summary-address"><span>Endereço</span>{site_html}</div>'
             f'<div class="publication-summary-active"><span>Versão ativa</span>{version_html}</div>'
             f'<div class="publication-summary-action"><a class="btn" href="{manage}">Gerenciar publicação</a></div>'
-            '</div></article>'
+            f'</div>{identity}</article>'
         )
     return ''.join(cards) if cards else body
 
