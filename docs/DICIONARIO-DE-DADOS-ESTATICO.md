@@ -1,6 +1,6 @@
 # Dicionário de dados estático
 
-Foram encontradas **287 declarações de tabela** no código versionado. Este catálogo é estático; o schema efetivo de produção deve ser confirmado por migração e `PRAGMA table_info`.
+Foram encontradas **291 declarações de tabela** no código versionado. Este catálogo é estático; o schema efetivo de produção deve ser confirmado por migração e `PRAGMA table_info`.
 
 | Tabela | Definida em | DDL observado |
 |---|---|---|
@@ -199,6 +199,10 @@ Foram encontradas **287 declarações de tabela** no código versionado. Este ca
 | `public` | [`components/control-plane/usr/local/sbin/cloudif-project-initial-publish.py`](../components/control-plane/usr/local/sbin/cloudif-project-initial-publish.py) | `` |
 | `public` | [`components/control-plane/usr/local/sbin/cloudif-project-template-seed.py`](../components/control-plane/usr/local/sbin/cloudif-project-template-seed.py) | `` |
 | `public` | [`portal/tests/test_supabase_mcp_sql_policy.py`](../portal/tests/test_supabase_mcp_sql_policy.py) | `` |
+| `public` | [`tenant-templates/srv/cloudif/tenants/akadmin/tests/test-pg17-upgrade.sh`](../tenant-templates/srv/cloudif/tenants/akadmin/tests/test-pg17-upgrade.sh) | `` |
+| `public` | [`tenant-templates/srv/cloudif/tenants/aluno/tests/test-pg17-upgrade.sh`](../tenant-templates/srv/cloudif/tenants/aluno/tests/test-pg17-upgrade.sh) | `` |
+| `public` | [`tenant-templates/srv/cloudif/tenants/iff1742962/tests/test-pg17-upgrade.sh`](../tenant-templates/srv/cloudif/tenants/iff1742962/tests/test-pg17-upgrade.sh) | `` |
+| `public` | [`tenant-templates/srv/cloudif/tenants/iff1860746/tests/test-pg17-upgrade.sh`](../tenant-templates/srv/cloudif/tenants/iff1860746/tests/test-pg17-upgrade.sh) | `` |
 | `publication_candidates` | [`components/control-plane/current-apps/portal-current/cloudif_portal_publications.py`](../components/control-plane/current-apps/portal-current/cloudif_portal_publications.py) | `CREATE TABLE IF NOT EXISTS publication_candidates( id INTEGER PRIMARY KEY AUTOINCREMENT,project_slug TEXT NOT NULL,public_number INTEGER NOT NULL,candidate_number INTEGER NOT NULL,deploy_number INTEGER NOT NULL, preview_generation INTEGER NOT NULL,stage_code TEXT NOT NULL,hostname TEXT NOT NULL,status TEXT NOT NULL,parent_commit TEXT NOT NULL,commit_sha TEXT NOT NULL, artifact_image TEXT NOT NULL DEFAULT '',artifact_image_id TEXT NOT NULL DEFAULT '',diff_json TEXT NOT NULL DEFAULT '{}',runtime_d` |
 | `publication_candidates` | [`components/control-plane/srv/cloudif/lib/cloudif_portal_publications.py`](../components/control-plane/srv/cloudif/lib/cloudif_portal_publications.py) | `CREATE TABLE IF NOT EXISTS publication_candidates( id INTEGER PRIMARY KEY AUTOINCREMENT,project_slug TEXT NOT NULL,public_number INTEGER NOT NULL,candidate_number INTEGER NOT NULL,deploy_number INTEGER NOT NULL, preview_generation INTEGER NOT NULL,stage_code TEXT NOT NULL,hostname TEXT NOT NULL,status TEXT NOT NULL,parent_commit TEXT NOT NULL,commit_sha TEXT NOT NULL, artifact_image TEXT NOT NULL DEFAULT '',artifact_image_id TEXT NOT NULL DEFAULT '',diff_json TEXT NOT NULL DEFAULT '{}',runtime_d` |
 | `publication_candidates` | [`portal/tests/test_canonical_publication_hides_legacy.py`](../portal/tests/test_canonical_publication_hides_legacy.py) | `create table publication_candidates( project_slug text, candidate_number integer, commit_sha text, runtime_diff_json text )` |
