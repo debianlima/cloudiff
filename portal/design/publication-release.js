@@ -7,6 +7,7 @@
   const model = {
     slug: '', tab: 'preview', data: null, csrf: '', approval: null,
     poll: null, busy: false, opener: null, autoPreviewAttempted: false,
+    branches: [], branchesLoaded: false, branchesLoading: false,
     previewPreparing: false, previewError: '', permissionsOpen: false, authRedirecting: false,
     pendingEnvironmentRefresh: false, productionIdentity: ''
   };
@@ -116,14 +117,27 @@
     if (!job) return '';
     const labels = {
       homologation_candidate: 'Preparando Homologação',
-      production_release: 'Publicando em Produção'
+      production_release: 'Publicando em Produção',
+      history_prepare: 'Preparando versão histórica'
     };
     if (job.status === 'failed') {
       return `<div class="release-note"><strong>Falha na última operação.</strong><span>${esc(job.message || 'A operação não foi concluída.')}</span></div>`;
     }
     if (!['queued', 'running'].includes(job.status)) return '';
+    const position = Math.max(0, Number(job.queuePosition || 0));
+    const queueLabel = job.status === 'queued' && position > 0 ? `Posição ${position} na fila global` : '';
+    if (job.operation === 'history_prepare') {
+      const queueStatus = queueLabel || 'Preparando versão histórica';
+      return `<div class="release-job" role="status" aria-live="polite"><div class="release-job-head"><strong>${esc(labels[job.operation])}</strong><span>${esc(queueStatus)}</span></div><span>${esc(job.message || 'Aguardando preparo…')}</span><progress aria-label="${esc(queueStatus)}"></progress></div>`;
+    }
     const percent = jobProgressPercent(job);
-    return `<div class="release-job"><div class="release-job-head"><strong>${esc(labels[job.operation] || 'Operação em andamento')}</strong><span class="release-job-percent">${percent}%</span></div><span>${esc(job.message || 'Processando…')}</span><progress max="100" value="${percent}" aria-label="Progresso ${percent}%"></progress></div>`;
+    const headRight = queueLabel
+      ? `<span class="release-job-queue">${esc(queueLabel)}</span>`
+      : `<span class="release-job-percent">${percent}%</span>`;
+    const progressBar = queueLabel
+      ? `<progress aria-label="${esc(queueLabel)}"></progress>`
+      : `<progress max="100" value="${percent}" aria-label="Progresso ${percent}%"></progress>`;
+    return `<div class="release-job" role="status" aria-live="polite"><div class="release-job-head"><strong>${esc(labels[job.operation] || 'Operação em andamento')}</strong>${headRight}</div><span>${esc(job.message || 'Processando…')}</span>${progressBar}</div>`;
   }
 
   function stageIntro(code, title, text, badge, badgeClass = '') {
@@ -146,6 +160,14 @@
         : '';
       action = refresh + submit;
     }
+    const currentBranch = String([preview.branch, git.branch].find(value => String(value || '').trim()) || '');
+    const branchList = Array.isArray(model.branches) ? model.branches.slice() : [];
+    if (currentBranch && !branchList.some(item => item.name === currentBranch)) branchList.unshift({ name: currentBranch, commit: git.head || '' });
+    const branchOptions = branchList.map(item => `<option value="${esc(item.name)}"${item.name === currentBranch ? ' selected' : ''}>${esc(item.name)}</option>`).join('');
+    const branchPanel = data.canSubmitHomologation
+      ? `<div class="release-branch"><label>Branch exibida<select data-preview-branch-select>${branchOptions || `<option value="${esc(currentBranch)}">${esc(currentBranch || 'main')}</option>`}</select></label><button class="btn light" type="button" data-release-action="preview-branch-apply">Aplicar branch</button><span class="small">Atual: <code>${esc(currentBranch || '—')}</code></span></div>`
+      : '';
+    if (data.canSubmitHomologation && !model.branchesLoaded && !model.branchesLoading) window.setTimeout(() => { void loadBranches(); }, 0);
     const note = model.previewError
       ? `<div class="release-note"><strong>Preview ainda não ficou pronto.</strong><span>${esc(model.previewError)}</span></div>`
       : '';
@@ -155,7 +177,7 @@
       'O Preview acompanha automaticamente o que está em desenvolvimento. Quando estiver pronto, envie o mesmo estado para Homologação.',
       ready ? 'Pronto' : (model.previewPreparing ? 'Preparando' : 'Pendente'),
       ready ? 'ok' : ''
-    )}${note}<div class="release-grid"><div class="release-box"><span>Estado</span><strong>${ready ? 'Online' : 'Preparação automática'}</strong></div><div class="release-box"><span>Git atual</span><strong>${esc(git.status || 'Aguardando')}</strong><small>${esc((git.head || '').slice(0, 12))}</small></div></div><div class="release-primary-action">${action}</div></section>`;
+    )}${note}${branchPanel}<div class="release-grid"><div class="release-box"><span>Estado</span><strong>${ready ? 'Online' : 'Preparação automática'}</strong></div><div class="release-box"><span>Git atual</span><strong>${esc(git.status || 'Aguardando')}</strong><small>${esc((git.head || '').slice(0, 12))}</small></div></div><div class="release-primary-action">${action}</div></section>`;
   }
 
   function renderHomologation() {
@@ -213,13 +235,14 @@
       ? `Esta Homologação foi concluída e promovida como ${promotedCode}. O registro H é mantido somente como histórico de auditoria.`
       : 'O código e o clone de origem estão congelados em relação ao Forgejo. Variáveis da Homologação podem ser ajustadas explicitamente antes do aceite; o Preview continua evoluindo em paralelo.';
     const stageBadge = promoted ? `${promotedCode} ativa` : (labels[candidate.status] || candidate.status);
+    const frozenBranch = String(((candidate.runtimeDiff || {}).sourceBranch) || ((candidate.diff || {}).sourceBranch) || '');
     return jobHtml() + `<section class="release-stage">${stageIntro(
       stageCode + (promoted ? ' · Ciclo concluído' : ' · Homologação'),
       stageTitle,
       stageDescription,
       stageBadge,
       ['homologated', 'published'].includes(candidate.status) ? 'ok' : ''
-    )}<div class="release-grid"><div class="release-box"><span>Commit congelado</span><code>${esc((candidate.commit_sha || '').slice(0, 12))}</code></div><div class="release-box"><span>Origem</span><strong>W${Number(candidate.preview_generation || 0)}</strong></div></div>${compatibilityNote}<div class="release-primary-action">${actions}</div></section>`;
+    )}<div class="release-grid"><div class="release-box"><span>Commit congelado</span><code>${esc((candidate.commit_sha || '').slice(0, 12))}</code></div><div class="release-box"><span>Branch congelada</span><strong>${esc(frozenBranch || '—')}</strong></div><div class="release-box"><span>Origem</span><strong>W${Number(candidate.preview_generation || 0)}</strong></div></div>${compatibilityNote}<div class="release-primary-action">${actions}</div></section>`;
   }
 
   function renderProduction() {
@@ -237,8 +260,9 @@
       }
     }
 
+    const activeBranch = String(((active || {}).runtime || {}).sourceBranch || '');
     const current = active
-      ? `<div class="release-grid"><div class="release-box"><span>Produção atual</span><strong>${esc(active.stage_code || 'P ativa')}</strong></div><div class="release-box"><span>Endereço principal</span><strong>${esc(data.primaryUrl || active.stableUrl || active.stable_hostname || active.url || 'Ativo')}</strong></div></div>`
+      ? `<div class="release-grid"><div class="release-box"><span>Produção atual</span><strong>${esc(active.stage_code || 'P ativa')}</strong></div><div class="release-box"><span>Branch em Produção</span><strong>${esc(activeBranch || '—')}</strong></div><div class="release-box"><span>Endereço principal</span><strong>${esc(data.primaryUrl || active.stableUrl || active.stable_hostname || active.url || 'Ativo')}</strong></div></div>`
       : '<div class="release-note"><strong>Ainda não há Produção ativa.</strong><span>Homologue um candidato para habilitar a publicação.</span></div>';
     const historical = (data.releases || []).filter(item => Number(item.is_active) !== 1);
     const canRollback = Boolean(data.isOwner || data.isAdmin);
@@ -263,7 +287,7 @@
           ? `<div class="release-actions"><button class="btn light" type="button" data-release-action="production-history-stop" data-publication="${publication}">Desligar</button><button class="btn" type="button" data-release-action="production-rollback" data-publication="${publication}">${activateLabel}</button><button class="btn light" type="button" disabled title="Desligue a publicação antes de excluir os containers.">Excluir container</button></div>`
           : `<div class="release-actions"><button class="btn light" type="button" data-release-action="production-history-prepare" data-publication="${publication}">Subir</button><button class="btn" type="button" data-release-action="production-rollback" data-publication="${publication}">${activateLabel}</button>${deleteAllowed?`<button class="btn light" type="button" data-release-action="production-history-delete" data-publication="${publication}" data-delete-mode="${runtimeState.legacy?'legacy-final':'snapshot'}">Excluir container</button>`:''}</div>`;
       }
-      return `<div class="release-history-row"><span><strong>${esc(code)}</strong><small>${esc((item.runtime || {}).sourceCommit || item.created_at || '')}</small>${badge}</span>${actions}</div>`;
+      return `<div class="release-history-row"><span><strong>${esc(code)}</strong><small>${esc((item.runtime || {}).sourceCommit || item.created_at || '')}</small>${item.environment_digest ? `<small title="Digest imutável do ambiente">digest ${esc(String(item.environment_digest).slice(0, 12))}</small>` : ''}${badge}</span>${actions}</div>`;
     }).join('')}</div>` : '';
 
     return jobHtml() + `<section class="release-stage">${stageIntro(
@@ -511,6 +535,45 @@
   }
 
 
+  async function loadBranches() {
+    if (model.branchesLoading) return;
+    model.branchesLoading = true;
+    try {
+      const data = await post('preview/branches', {});
+      model.branches = Array.isArray(data.branches) ? data.branches : [];
+    } catch (_) {
+      model.branches = [];
+    } finally {
+      model.branchesLoading = false;
+      model.branchesLoaded = true;
+      render();
+    }
+  }
+
+  async function applyBranch() {
+    if (model.busy) return;
+    const select = body.querySelector('[data-preview-branch-select]');
+    const branch = select ? String(select.value || '') : '';
+    if (!branch) return;
+    const preview = (model.data || {}).preview || {};
+    const current = String(preview.branch || (preview.git || {}).branch || '');
+    if (branch === current) return;
+    if (!confirm('Exibir a branch ' + branch + ' no Preview? O container W1 será reiniciado com o código dessa branch.')) return;
+    model.busy = true;
+    model.previewError = '';
+    body.insertAdjacentHTML('afterbegin', '<div class="release-job"><strong>Trocando a branch do Preview…</strong><progress></progress></div>');
+    try {
+      await post('preview/branch', { branch });
+      model.branchesLoaded = false;
+      await load();
+    } catch (error) {
+      model.previewError = error.message;
+      render();
+    } finally {
+      model.busy = false;
+    }
+  }
+
   function bindActions() {
     body.querySelectorAll('[data-release-permissions]').forEach(button => button.onclick = () => { model.permissionsOpen = true; render(); });
     body.querySelectorAll('[data-release-action]').forEach(button => {
@@ -519,6 +582,9 @@
         const candidate = Number(button.dataset.candidate || 0);
         if (action === 'preview-refresh') {
           return refreshPreview();
+        }
+        if (action === 'preview-branch-apply') {
+          return applyBranch();
         }
         if (action === 'homologation-create') {
           return act('homologation/enqueue', {}, 'Enviando Preview para Homologação…', 'homologation');
@@ -583,6 +649,9 @@
       model.autoPreviewAttempted = false;
       model.previewPreparing = false;
       model.previewError = '';
+      model.branches = [];
+      model.branchesLoaded = false;
+      model.branchesLoading = false;
       model.productionIdentity = '';
     }
     render();

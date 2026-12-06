@@ -436,9 +436,13 @@ def ensure_publication_bridge(payload:Any)->dict:
         row=(json.loads(existing.stdout or '[]') or [{}])[0];current=(row.get('Config') or {}).get('Labels') or {}
         if any(str(current.get(k) or '')!=v for k,v in labels.items()) or str(row.get('Image') or '')!=PUBLICATION_BRIDGE_IMAGE_ID:raise DeploymentError('publication_bridge_conflict','Bridge existente diverge do deployment aprovado.',409)
         running=bool((row.get('State') or {}).get('Running'))
-        _reconcile_existing_bridge_config(name,config,desired,running)
-        if not running:docker('start',name,timeout=30)
-        return {'ok':True,'bridge':name,'deployment_id':deployment_id,'public_number':public_number,'stage':stage,'number':number,'image_id':PUBLICATION_BRIDGE_IMAGE_ID,'published_ports':[],'read_only':True,'user':'101:101','capabilities':['NET_BIND_SERVICE'],'idempotent':True}
+        if running:
+            _reconcile_existing_bridge_config(name,config,desired,running)
+            return {'ok':True,'bridge':name,'deployment_id':deployment_id,'public_number':public_number,'stage':stage,'number':number,'image_id':PUBLICATION_BRIDGE_IMAGE_ID,'published_ports':[],'read_only':True,'user':'101:101','capabilities':['NET_BIND_SERVICE'],'idempotent':True,'recreated':False}
+        if config.is_file() and not config.is_symlink() and config.read_text(errors='ignore')==desired:
+            docker('start',name,timeout=30)
+            return {'ok':True,'bridge':name,'deployment_id':deployment_id,'public_number':public_number,'stage':stage,'number':number,'image_id':PUBLICATION_BRIDGE_IMAGE_ID,'published_ports':[],'read_only':True,'user':'101:101','capabilities':['NET_BIND_SERVICE'],'idempotent':True,'recreated':False}
+        docker('rm','-f',name,timeout=60)
     config.write_text(desired);os.chmod(config,0o644)
     command=['run','-d','--name',name,'--user','101:101','--read-only','--tmpfs','/tmp:rw,noexec,nosuid,size=32m,uid=101,gid=101,mode=1777','--cap-drop','ALL','--cap-add','NET_BIND_SERVICE','--security-opt','no-new-privileges','--pids-limit','128','--memory','128m','--cpus','0.25','--restart','unless-stopped','--network',network]
     for k,v in labels.items():command.extend(['--label',k+'='+v])
@@ -1419,15 +1423,208 @@ def deactivate_deployment(payload:Any)->dict:
     if not row:raise DeploymentError('deployment_not_found','Deployment não encontrado.',404)
     if str(row['project_slug'])!=slug:raise DeploymentError('deployment_project_mismatch','Deployment pertence a outro projeto.',409)
     if str(row['status'])=='inactive':return {'ok':True,'project_slug':slug,'deployment_id':deployment_id,'status':'inactive','idempotent':True,'resourcesPreserved':True,'secretValuesIncluded':False}
-    services=json.loads(row['services_json'] or '[]');bridges=docker('ps','-a','--filter','label=org.cloudiff.publication-bridge=true','--filter',f'label=org.cloudiff.deployment={deployment_id}','--format','{{.Names}}',check=False).stdout.splitlines();stopped_bridges=[];stopped_services=[]
+    services=json.loads(row['services_json'] or '[]');bridges=docker('ps','-a','--filter','label=org.cloudiff.publication-bridge=true','--filter',f'label=org.cloudiff.deployment={deployment_id}','--format','{{.Names}}',check=False).stdout.splitlines();stopped_bridges=[];stopped_services=[];external_dependencies=sorted({str(name) for item in services for name in (item.get('external_dependency_containers') or []) if str(name)})
     for name in bridges:
         if docker('stop',name,timeout=30,check=False).returncode==0:stopped_bridges.append(name)
     for item in services:
         name=str(item.get('container_name') or '')
         if name and docker('stop',name,timeout=60,check=False).returncode==0:stopped_services.append(name)
     now=int(time.time());connection=db();connection.execute("update deployments set status='inactive',error_json=?,updated_at=? where deployment_id=?",(json.dumps({'reason':reason},ensure_ascii=False,separators=(',',':')),now,deployment_id));connection.execute("update runtime_states set status='inactive',updated_at=? where deployment_id=?",(now,deployment_id));connection.commit();connection.close()
-    return {'ok':True,'project_slug':slug,'deployment_id':deployment_id,'status':'inactive','servicesStopped':sorted(stopped_services),'bridgesStopped':sorted(stopped_bridges),'resourcesPreserved':True,'volumesRemoved':0,'containersRemoved':0,'secretValuesIncluded':False}
+    return {'ok':True,'project_slug':slug,'deployment_id':deployment_id,'status':'inactive','servicesStopped':sorted(stopped_services),'bridgesStopped':sorted(stopped_bridges),'externalDependenciesUntouched':external_dependencies,'resourcesPreserved':True,'volumesRemoved':0,'containersRemoved':0,'secretValuesIncluded':False}
 
+
+def reactivate_deployment(payload:Any)->dict:
+    allowed={'project_slug','deployment_id','environment_digest','trace_id'}
+    if not isinstance(payload,dict) or not set(payload).issubset(allowed) or not {'project_slug','deployment_id'}.issubset(payload):
+        raise DeploymentError('invalid_reactivation_request','Pedido de reativação inválido.',400)
+    slug=str(payload.get('project_slug') or '').strip().lower();deployment_id=str(payload.get('deployment_id') or '').strip()
+    if not SLUG_RE.fullmatch(slug) or not DEPLOYMENT_RE.fullmatch(deployment_id):
+        raise DeploymentError('invalid_reactivation_request','Identidade da reativação inválida.',400)
+    connection=db();row=connection.execute('select * from deployments where deployment_id=?',(deployment_id,)).fetchone();connection.close()
+    if not row:raise DeploymentError('deployment_not_found','Deployment não encontrado.',404)
+    if str(row['project_slug'])!=slug:raise DeploymentError('deployment_project_mismatch','Deployment pertence a outro projeto.',409)
+    if str(row['environment'])!='production':raise DeploymentError('deployment_environment_mismatch','Somente publicação histórica de Produção pode ser reativada.',409)
+    services=json.loads(row['services_json'] or '[]')
+    names=[str(item.get('container_name') or '') for item in services]
+    external=sorted({str(name) for item in services for name in (item.get('external_dependency_containers') or []) if str(name)})
+    managed=[str(name) for item in services for name in (item.get('dependency_containers') or [])]
+    restart_names=sorted({name for name in names+managed if name})
+    if not restart_names:raise DeploymentError('deployment_resources_missing','Deployment sem containers registrados.',409)
+    existing=set(docker('ps','-a','--format','{{.Names}}',check=False).stdout.splitlines())
+    missing=[name for name in restart_names+external if name not in existing]
+    if missing:raise DeploymentError('deployment_resources_missing','Containers da publicação histórica não existem mais.',409,{'missing':missing})
+    for name in external:
+        rows=_json_rows(docker('inspect',name,timeout=30,check=False))
+        if not rows or not (rows[0].get('State') or {}).get('Running'):
+            raise DeploymentError('external_dependency_not_running','A dependência externa não está em execução.',409,{'container':name})
+    started=[]
+    for name in restart_names:
+        if docker('start',name,timeout=90,check=False).returncode==0:started.append(name)
+    deadline=time.time()+150;pending=list(restart_names)
+    while pending and time.time()<deadline:
+        pending=[name for name in pending if docker('inspect','-f','{{.State.Status}}',name,check=False).stdout.strip()!='running']
+        if pending:time.sleep(2)
+    if pending:raise DeploymentError('deployment_reactivation_timeout','Containers não voltaram a executar.',503,{'pending':sorted(pending)})
+    network=network_name(deployment_id)
+    external_connected=[]
+    for name in external:
+        if docker('network','connect',network,name,timeout=30,check=False).returncode==0:external_connected.append(name)
+    now=int(time.time());connection=db()
+    connection.execute("update deployments set status='running',error_json='',updated_at=? where deployment_id=?",(now,deployment_id))
+    try:connection.execute("update runtime_states set status='running',updated_at=? where deployment_id=?",(now,deployment_id))
+    except Exception:pass
+    connection.commit();connection.close()
+    return {'ok':True,'project_slug':slug,'deployment_id':deployment_id,'status':'running','environment':str(row['environment']),'snapshot_id':str(row['snapshot_id']),'servicesStarted':started,'externalDependenciesConnected':sorted(external_connected),'externalDependenciesUntouched':external,'containersRecreated':False,'volumesPreserved':True,'secretValuesIncluded':False}
+
+
+def rehydrate_historical_deployment(payload:Any)->dict:
+    allowed={'deployment_id','project_slug','snapshot_id','snapshot_digest','historical_environment_digest','trace_id'}
+    if not isinstance(payload,dict) or not set(payload).issubset(allowed) or not {'deployment_id','project_slug','snapshot_id','snapshot_digest','historical_environment_digest'}.issubset(payload):
+        raise DeploymentError('invalid_rehydration_request','Pedido de reidratação inválido.',400)
+    deployment_id=str(payload.get('deployment_id') or '');slug=str(payload.get('project_slug') or '').strip().lower()
+    snapshot_id=str(payload.get('snapshot_id') or '');snapshot_digest=str(payload.get('snapshot_digest') or '').lower();hist_digest=str(payload.get('historical_environment_digest') or '').lower()
+    if not DEPLOYMENT_RE.fullmatch(deployment_id) or not SLUG_RE.fullmatch(slug) or not COMPOSE_SNAPSHOT_RE.fullmatch(snapshot_id) or not SHA_RE.fullmatch(snapshot_digest) or not SHA_RE.fullmatch(hist_digest):
+        raise DeploymentError('invalid_rehydration_request','Identidade da reidratação inválida.',400)
+    snapshot=compose_snapshot_status(snapshot_id)
+    if str(snapshot.get('project_slug'))!=slug:raise DeploymentError('compose_snapshot_project_mismatch','Snapshot pertence a outro projeto.',409)
+    if not hmac.compare_digest(str(snapshot.get('snapshot_digest') or ''),snapshot_digest):raise DeploymentError('compose_snapshot_digest_mismatch','Digest do snapshot divergiu.',409)
+    if str(snapshot.get('status') or '')!='ready':raise DeploymentError('compose_snapshot_not_ready','Snapshot não está pronto.',409)
+    root=COMPOSE_SNAPSHOT_ROOT/snapshot_id
+    if not (root/'private-spec.json').is_file() or not (root/'manifest.json').is_file():
+        raise DeploymentError('compose_snapshot_artifacts_missing','Artefatos do snapshot foram removidos.',409)
+    connection=db()
+    row=connection.execute('select * from deployments where deployment_id=?',(deployment_id,)).fetchone()
+    hist=connection.execute("select * from deployments where project_slug=? and snapshot_id=? order by updated_at desc limit 1",(slug,snapshot_id)).fetchone()
+    connection.close()
+    def contract(recreated=False):
+        return {'ok':True,'deployment_id':deployment_id,'project_slug':slug,'snapshot_id':snapshot_id,'snapshot_digest':snapshot_digest,'environment':'production','rehydratedThroughHomologation':True,'containersRecreated':recreated,'volumesPreserved':True,'secretValuesIncluded':False}
+    if row:
+        reactivate_deployment({'project_slug':slug,'deployment_id':deployment_id,'environment_digest':hist_digest,'trace_id':'rehydrate-idempotent'})
+        if str(row['environment'])!='production':
+            promote_compose_deployment({'project_slug':slug,'deployment_id':deployment_id,'snapshot_id':snapshot_id,'snapshot_digest':snapshot_digest})
+        result=contract();result['idempotent']=True;return result
+    if not hist:raise DeploymentError('historical_deployment_not_found','Deployment histórico de referência não encontrado.',404)
+    network=network_name(deployment_id)
+    probe_net=docker('network','inspect','-f','{{len .Containers}}',network,check=False)
+    if probe_net.returncode==0 and str(probe_net.stdout or '').strip()=='0':
+        docker('network','rm',network,timeout=30,check=False)
+    empty={}
+    deployed=deploy_compose_snapshot({'deployment_id':deployment_id,'project_slug':slug,'environment':'homologation','deployment_plan_digest':str(hist['plan_digest']),'config_revision':int(hist['config_revision']),'config_digest':str(hist['config_digest']),'toolchain_digest':str(hist['toolchain_digest']),'routes':json.loads(hist['routes_json'] or '[]'),'variables':empty,'variables_digest':hashlib.sha256(canonical(empty)).hexdigest(),'snapshot_id':snapshot_id,'source_digest':str(snapshot.get('source_digest') or ''),'source_commit':str(snapshot.get('source_commit') or '')})
+    promote_compose_deployment({'project_slug':slug,'deployment_id':deployment_id,'snapshot_id':snapshot_id,'snapshot_digest':snapshot_digest})
+    result=contract(True);result['sourceKind']=str(snapshot.get('source_kind') or '');result['services']=len(deployed.get('services') or []);return result
+
+
+def rehydrate_historical_application(payload:Any)->dict:
+    allowed={'deployment_id','project_slug','snapshot_id','snapshot_digest','historical_environment_digest','current_deployment_id','current_environment_digest','restore_mode','application_service','current_database_service','trace_id'}
+    required={'deployment_id','project_slug','snapshot_id','snapshot_digest','historical_environment_digest','current_deployment_id','current_environment_digest','restore_mode','application_service','current_database_service'}
+    if not isinstance(payload,dict) or not set(payload).issubset(allowed) or not required.issubset(payload):
+        raise DeploymentError('invalid_application_rehydration_request','Pedido de reidratação da aplicação inválido.',400)
+    deployment_id=str(payload.get('deployment_id') or '');slug=str(payload.get('project_slug') or '').strip().lower();snapshot_id=str(payload.get('snapshot_id') or '')
+    snapshot_digest=str(payload.get('snapshot_digest') or '').lower();historical_digest=str(payload.get('historical_environment_digest') or '').lower()
+    current_deployment_id=str(payload.get('current_deployment_id') or '');current_digest=str(payload.get('current_environment_digest') or '').lower()
+    restore_mode=str(payload.get('restore_mode') or '');app_service=str(payload.get('application_service') or '');db_service=str(payload.get('current_database_service') or '')
+    if restore_mode!='application_only_current_database':raise DeploymentError('invalid_restore_mode','A reidratação histórica deve usar somente a aplicação com o banco atual.',409)
+    if not DEPLOYMENT_RE.fullmatch(deployment_id) or not DEPLOYMENT_RE.fullmatch(current_deployment_id) or deployment_id==current_deployment_id or not SLUG_RE.fullmatch(slug) or not COMPOSE_SNAPSHOT_RE.fullmatch(snapshot_id) or not SHA_RE.fullmatch(snapshot_digest) or not SHA_RE.fullmatch(historical_digest) or not SHA_RE.fullmatch(current_digest) or not SERVICE_RE.fullmatch(app_service) or not SERVICE_RE.fullmatch(db_service) or app_service==db_service:
+        raise DeploymentError('invalid_application_rehydration_request','Identidade da reidratação da aplicação inválida.',400)
+    snapshot=compose_snapshot_status(snapshot_id)
+    if str(snapshot.get('project_slug') or '')!=slug:raise DeploymentError('compose_snapshot_project_mismatch','Snapshot pertence a outro projeto.',409)
+    if not hmac.compare_digest(str(snapshot.get('snapshot_digest') or ''),snapshot_digest):raise DeploymentError('compose_snapshot_digest_mismatch','Digest do snapshot divergiu.',409)
+    if str(snapshot.get('status') or '')!='ready':raise DeploymentError('compose_snapshot_not_ready','Snapshot não está pronto.',409)
+    root=COMPOSE_SNAPSHOT_ROOT/snapshot_id;private_path=root/'private-spec.json';manifest_path=root/'manifest.json'
+    if not private_path.is_file() or not manifest_path.is_file() or _sha_file(private_path)!=str(json.loads(manifest_path.read_text()).get('private_spec_sha256') or ''):
+        raise DeploymentError('compose_snapshot_private_spec_invalid','Snapshot privado não confere.',409)
+    private=json.loads(private_path.read_text());specs=[item for item in (private.get('services') or []) if str(item.get('service') or '')==app_service]
+    if len(specs)!=1 or str(snapshot.get('edge_service') or '')!=app_service:raise DeploymentError('historical_application_service_missing','Snapshot não possui uma única aplicação de borda compatível.',409)
+    app_spec=specs[0]
+    if any(str(item.get('type') or '')=='volume' for item in (app_spec.get('mounts') or [])):
+        raise DeploymentError('application_only_volume_forbidden','A reidratação app-only não restaura volumes históricos.',409)
+    connection=db();existing=connection.execute('select * from deployments where deployment_id=?',(deployment_id,)).fetchone();current=connection.execute('select * from deployments where deployment_id=?',(current_deployment_id,)).fetchone();runtime=connection.execute("select * from runtime_states where project_slug=? and environment='production'",(slug,)).fetchone();historical=connection.execute("select * from deployments where project_slug=? and snapshot_id=? order by updated_at desc limit 1",(slug,snapshot_id)).fetchone();connection.close()
+    if existing:
+        if str(existing['status'])=='running' and str(existing['project_slug'])==slug and str(existing['snapshot_id'] or '')==snapshot_id:
+            result=row_to_status(existing);result.update({'idempotent':True,'applicationOnly':True,'currentDatabaseReused':True,'historicalDatabaseRestored':False,'volumesCreated':0});return result
+        if str(existing['status'])!='running' and str(existing['project_slug'])==slug and str(existing['snapshot_id'] or '')==snapshot_id:
+            previous_services=json.loads(existing['services_json'] or '[]')
+            previous_external=[name for item in previous_services for name in (item.get('external_dependency_containers') or []) if name]
+            cleanup_resources(deployment_id,previous_external)
+            stale=db();stale.execute('begin immediate');stale.execute('delete from runtime_states where deployment_id=?',(deployment_id,));stale.execute('delete from deployments where deployment_id=?',(deployment_id,));stale.commit();stale.close()
+            historical=None
+        else:
+            raise DeploymentError('deployment_id_conflict','deployment_id já foi usado por outro runtime.',409)
+    if existing and str(existing['snapshot_id'] or '')==snapshot_id:historical=existing
+    if not historical or not hmac.compare_digest(str(historical['variables_digest'] or ''),historical_digest):raise DeploymentError('historical_environment_digest_mismatch','Digest histórico não corresponde ao deployment preservado.',409)
+    if not current or str(current['project_slug'])!=slug or str(current['environment'])!='production' or str(current['status'])!='running' or not runtime or str(runtime['deployment_id'])!=current_deployment_id:
+        raise DeploymentError('current_production_mismatch','O deployment informado não é a Produção atual.',409)
+    if not hmac.compare_digest(str(runtime['environment_digest'] or ''),current_digest):raise DeploymentError('current_environment_digest_mismatch','Digest do ambiente atual divergiu.',409)
+    current_services=json.loads(current['services_json'] or '[]');current_app=next((item for item in current_services if str(item.get('service') or '')==app_service),None);current_db=next((item for item in current_services if str(item.get('service') or '')==db_service),None)
+    if not current_db:raise DeploymentError('current_database_service_missing','Serviço de banco atual não foi encontrado.',409)
+    if not current_app:raise DeploymentError('current_application_service_missing','Aplicação atual não foi encontrada.',409)
+    current_app_name=str(current_app.get('container_name') or '');current_db_name=str(current_db.get('container_name') or '');current_network=network_name(current_deployment_id);network=network_name(deployment_id);egress=egress_network_name(deployment_id)
+    app_rows=_json_rows(docker('inspect',current_app_name,timeout=30,check=False));db_rows=_json_rows(docker('inspect',current_db_name,timeout=30,check=False))
+    if not app_rows:raise DeploymentError('current_application_not_running','Aplicação atual não está disponível.',409)
+    if not db_rows:raise DeploymentError('current_database_not_running','Banco atual não está disponível.',409)
+    app_state=app_rows[0].get('State') or {};db_state=db_rows[0].get('State') or {};db_health=(db_state.get('Health') or {}).get('Status')
+    if not app_state.get('Running'):raise DeploymentError('current_application_not_running','Aplicação atual não está em execução.',409)
+    if not db_state.get('Running'):raise DeploymentError('current_database_not_running','Banco atual não está em execução.',409)
+    if db_health and db_health!='healthy':raise DeploymentError('current_database_unhealthy','Banco atual não está saudável.',409)
+    db_network=(db_rows[0].get('NetworkSettings') or {}).get('Networks') or {};aliases=set(str(x) for x in ((db_network.get(current_network) or {}).get('Aliases') or []))
+    if db_service not in aliases:raise DeploymentError('current_database_alias_missing','Banco atual não possui o alias contratado.',409)
+    current_env={}
+    for item in ((app_rows[0].get('Config') or {}).get('Env') or []):
+        if '=' in str(item):key,value=str(item).split('=',1);current_env[key]=value
+    required_env={'DB_HOST','DB_NAME','DB_USER','DB_PASS'}
+    if not required_env.issubset(current_env):raise DeploymentError('current_application_environment_incomplete','Ambiente atual da aplicação está incompleto.',409,{'missing':sorted(required_env-set(current_env))})
+    probe=docker('network','inspect','-f','{{len .Containers}}',network,check=False)
+    if probe.returncode==0:
+        if str(probe.stdout or '').strip()!='0':raise DeploymentError('application_rehydration_network_busy','Rede da reidratação já possui containers.',409)
+        docker('network','rm',network,timeout=30,check=False)
+    runtime_root=COMPOSE_RUNTIME_ROOT/deployment_id;runtime_service=runtime_root/app_service;runtime_service.mkdir(parents=True,exist_ok=True);os.chmod(runtime_root,0o700)
+    created=[];dependency_connected=False;app_name=container_name(deployment_id,app_service)
+    try:
+        docker('network','create','--internal','--label',f'org.cloudiff.deployment={deployment_id}','--label','org.cloudiff.environment=production','--label',f'org.cloudiff.project={slug}',network,timeout=30)
+        if bool(app_spec.get('requires_egress')):docker('network','create','--label',f'org.cloudiff.deployment={deployment_id}','--label','org.cloudiff.environment=production','--label',f'org.cloudiff.project={slug}',egress,timeout=30)
+        docker('network','connect','--alias',db_service,network,current_db_name,timeout=30);dependency_connected=True
+        mount_args=[]
+        for index,mount in enumerate(app_spec.get('mounts') or []):
+            archive=root/str(mount.get('archive') or '');dest=str(mount.get('destination') or '');kind=str(mount.get('type') or '');rw=bool(mount.get('rw'))
+            if kind!='bind':raise DeploymentError('application_only_mount_unsupported','A aplicação histórica possui mount incompatível.',409,{'destination':dest,'type':kind})
+            target=runtime_service/f'bind-{index}';_extract_tar(archive,target);source=target/str(mount.get('source_name') or '')
+            if not source.exists():raise DeploymentError('compose_snapshot_restore_failed','Bind restaurado não existe.',502,{'service':app_service,'destination':dest})
+            mount_args.extend(['--mount',f'type=bind,src={source},dst={dest}'+('' if rw else ',readonly')])
+        rootfs=app_spec.get('rootfs') or {};rootfs_archive=root/str(rootfs.get('archive') or '');snapshot_image_id,snapshot_image_ref=_snapshot_rootfs_image(snapshot_id,app_service,rootfs_archive,str(rootfs.get('sha256') or ''))
+        current_env.update({'CLOUDIF_PROJECT_SLUG':slug,'CLOUDIF_ENVIRONMENT':'production','CLOUDIF_DEPLOYMENT_ID':deployment_id,'CLOUDIF_SERVICE':app_service,'CLOUDIF_COMPOSE_SNAPSHOT_ID':snapshot_id})
+        path=env_file(deployment_id,app_service,current_env)
+        command=['create','--name',app_name,'--network',network,'--network-alias',app_service,'--restart','unless-stopped','--env-file',str(path),'--label',f'org.cloudiff.deployment={deployment_id}','--label','org.cloudiff.environment=production','--label',f'org.cloudiff.project={slug}','--label',f'org.cloudiff.service={app_service}','--label',f'org.cloudiff.snapshot={snapshot_id}','--label',f'org.cloudiff.current-database-deployment={current_deployment_id}']
+        if app_spec.get('read_only'):command.append('--read-only')
+        user=str(app_spec.get('user') or '')
+        if user:command.extend(['--user',user])
+        workdir=str(app_spec.get('working_dir') or '')
+        if workdir:command.extend(['--workdir',workdir])
+        for cap in app_spec.get('cap_add') or []:command.extend(['--cap-add',str(cap)])
+        for cap in app_spec.get('cap_drop') or []:command.extend(['--cap-drop',str(cap)])
+        for opt in app_spec.get('security_opt') or []:
+            if str(opt):command.extend(['--security-opt',str(opt)])
+        command.extend(_health_options(app_spec.get('healthcheck') or {}));command.extend(mount_args)
+        entry=[str(x) for x in (app_spec.get('entrypoint') or [])];cmd=[str(x) for x in (app_spec.get('cmd') or [])]
+        if entry:command.extend(['--entrypoint',entry[0]])
+        command.append(snapshot_image_ref)
+        if entry:command.extend(entry[1:])
+        command.extend(cmd)
+        try:container_id=docker(*command,timeout=900).stdout.strip()
+        finally:path.unlink(missing_ok=True)
+        if app_spec.get('requires_egress'):docker('network','connect','--alias',app_service,egress,app_name,timeout=30)
+        created.append(app_name);docker('start',app_name,timeout=60)
+        deadline=time.time()+900;last='not-ready'
+        while time.time()<deadline:
+            ready,last=_compose_container_ready(app_name)
+            if ready:break
+            time.sleep(2)
+        else:raise DeploymentError('application_rehydration_health_failed','Aplicação histórica não ficou saudável.',409,{'status':last})
+        service={'service':app_service,'container_name':app_name,'container_id':container_id,'image_id':snapshot_image_id,'source_image_id':str(app_spec.get('image_id') or ''),'snapshot_id':snapshot_id,'port':int(snapshot.get('edge_port') or 0),'healthcheck':'/','requires_egress':bool(app_spec.get('requires_egress')),'variable_names':sorted(current_env),'external_dependency_containers':[current_db_name],'current_database_deployment_id':current_deployment_id}
+        now=int(time.time());routes=json.loads(historical['routes_json'] or '[]') or [{'pathPrefix':'/','service':app_service,'stripPrefix':False}]
+        connection=db();connection.execute('insert into deployments(deployment_id,project_slug,environment,build_job_id,plan_digest,build_plan_digest,config_revision,config_digest,toolchain_digest,archive_sha256,variables_digest,status,services_json,routes_json,error_json,created_at,updated_at,snapshot_id) values(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',(deployment_id,slug,'production',snapshot_id,str(historical['plan_digest']),snapshot_digest,int(current['config_revision']),str(current['config_digest']),str(current['toolchain_digest']),snapshot_digest,current_digest,'running',json.dumps([service],separators=(',',':')),json.dumps(routes,separators=(',',':')),'{}',now,now,snapshot_id));connection.commit();connection.close()
+        return {'ok':True,'deployment_id':deployment_id,'project_slug':slug,'environment':'production','snapshot_id':snapshot_id,'snapshot_digest':snapshot_digest,'artifact_image_id':'sha256:'+snapshot_digest,'source_commit':str(snapshot.get('source_commit') or ''),'status':'running','services':1,'applicationOnly':True,'currentDatabaseReused':True,'historicalDatabaseRestored':False,'currentDatabaseDeploymentId':current_deployment_id,'volumesCreated':0,'containersRecreated':True,'volumesPreserved':True,'secretValuesIncluded':False}
+    except Exception:
+        cleanup_resources(deployment_id,[current_db_name] if dependency_connected else []);raise
 
 def deploy_compose_snapshot(payload:Any)->dict:
     if not isinstance(payload,dict):raise DeploymentError('invalid_request','Pedido Compose inválido.',400)
@@ -1773,7 +1970,7 @@ def remove_deployment(deployment_id:str,reason:str='removed')->dict:
     if not DEPLOYMENT_RE.fullmatch(str(deployment_id or '')):raise DeploymentError('invalid_deployment_id','deployment_id inválido.',400)
     connection=db();row=connection.execute('select * from deployments where deployment_id=?',(deployment_id,)).fetchone();connection.close()
     if not row:return {'ok':True,'deployment_id':deployment_id,'status':reason,'removed':True,'idempotent':True,'removed_at':int(time.time())}
-    persisted=json.loads((row['services_json'] or '') or '[]');dependencies=[name for item in persisted for name in (item.get('dependency_containers') or [])];cleanup=cleanup_resources(deployment_id,dependencies);now=int(time.time())
+    persisted=json.loads((row['services_json'] or '') or '[]');dependencies=[name for item in persisted for name in (item.get('dependency_containers') or [])+(item.get('external_dependency_containers') or [])];cleanup=cleanup_resources(deployment_id,dependencies);now=int(time.time())
     conn=db();conn.execute('begin immediate');conn.execute('delete from runtime_states where deployment_id=?',(deployment_id,));conn.execute('delete from deployments where deployment_id=?',(deployment_id,));conn.commit();conn.close()
     return {'ok':True,'deployment_id':deployment_id,'status':reason,'removed':True,'idempotent':False,**cleanup,'removed_at':now}
 
@@ -1877,9 +2074,12 @@ class Handler(BaseHTTPRequestHandler):
             if self.path=='/v1/deployments':return self.out(201,create_deployment(self.body()))
             if self.path=='/v1/preview-runtime-snapshots':return self.out(201,create_preview_runtime_snapshot(self.body()))
             if self.path=='/v1/compose-snapshots/deploy':return self.out(201,deploy_compose_snapshot(self.body()))
+            if self.path=='/v1/compose-snapshots/rehydrate-historical':return self.out(200,rehydrate_historical_deployment(self.body()))
+            if self.path=='/v1/compose-snapshots/rehydrate-application-current-database':return self.out(200,rehydrate_historical_application(self.body()))
             if self.path=='/v1/compose-deployments/reconfigure':return self.out(200,reconfigure_compose_deployment(self.body()))
             if self.path=='/v1/compose-deployments/promote':return self.out(200,promote_compose_deployment(self.body()))
             if self.path=='/v1/deployments/deactivate':return self.out(200,deactivate_deployment(self.body()))
+            if self.path=='/v1/deployments/reactivate':return self.out(200,reactivate_deployment(self.body()))
             if self.path=='/v1/compose-source-preview-bridge':return self.out(201,ensure_source_preview_bridge(self.body()))
             if self.path=='/v1/publication-bridges':return self.out(201,ensure_publication_bridge(self.body()))
             if self.path=='/v1/publication-bridges/activate':return self.out(200,activate_publication_bridge(self.body()))

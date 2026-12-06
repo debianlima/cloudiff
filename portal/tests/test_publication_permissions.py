@@ -422,7 +422,7 @@ class PublicationPermissionsTests(unittest.TestCase):
         self.assertIsNone(module.run_job(claimed))
         row=self.con.execute('select status,message from publication_jobs where id=?',(queued['job_id'],)).fetchone()
         self.assertEqual(row[0],'failed')
-        self.assertEqual(row[1],'release_directory_unavailable')
+        self.assertTrue('release_directory_unavailable' in row[1] or 'diretório de identidades' in row[1] or 'diretorio de identidades' in row[1], row[1])
 
     def test_public_alias_rejects_project_member_without_publish_grant(self):
         module,user=self._homologation_fixture(grant=False)

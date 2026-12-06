@@ -43,15 +43,15 @@ def all_results(path, token, extra=None):
         query = {"page": page, "page_size": PAGE_SIZE, **extra}
         payload = None
         last_error = None
-        for attempt in range(2):
+        for attempt in range(4):
             try:
                 payload = api_get(path + sep + urllib.parse.urlencode(query), token)
                 break
             except Exception as exc:
                 last_error = exc
-                if attempt == 0:
+                if attempt < 3:
                     import time
-                    time.sleep(1)
+                    time.sleep(2 ** attempt)
         if payload is None:
             raise last_error or RuntimeError("directory page fetch failed")
         out.extend(payload.get("results") or [])

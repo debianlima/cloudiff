@@ -1,6 +1,6 @@
 # Catálogo de rotas e endpoints
 
-Catálogo estático de **733 referências de rota** encontradas nos serviços e módulos. Uma rota pode aparecer em mais de um adaptador por compatibilidade.
+Catálogo estático de **737 referências de rota** encontradas nos serviços e módulos. Uma rota pode aparecer em mais de um adaptador por compatibilidade.
 
 | Componente | Método observado | Rota |
 |---|---|---|
@@ -441,7 +441,7 @@ Catálogo estático de **733 referências de rota** encontradas nos serviços e 
 | [`components/control-plane/current-apps/portal-current/cloudif_portal_publications.py`](../components/control-plane/current-apps/portal-current/cloudif_portal_publications.py) | POST | `/v1/compose-publication-deploy` |
 | [`components/control-plane/current-apps/portal-current/cloudif_portal_publications.py`](../components/control-plane/current-apps/portal-current/cloudif_portal_publications.py) | POST | `/v1/compose-publication-plan` |
 | [`components/control-plane/current-apps/portal-current/cloudif_portal_publications.py`](../components/control-plane/current-apps/portal-current/cloudif_portal_publications.py) | GET | `/v1/compose-snapshots/` |
-| [`components/control-plane/current-apps/portal-current/cloudif_portal_publications.py`](../components/control-plane/current-apps/portal-current/cloudif_portal_publications.py) | POST | `/v1/compose-snapshots/rehydrate-historical` |
+| [`components/control-plane/current-apps/portal-current/cloudif_portal_publications.py`](../components/control-plane/current-apps/portal-current/cloudif_portal_publications.py) | POST | `/v1/compose-snapshots/rehydrate-application-current-database` |
 | [`components/control-plane/current-apps/portal-current/cloudif_portal_publications.py`](../components/control-plane/current-apps/portal-current/cloudif_portal_publications.py) | POST | `/v1/compose-source-preview-bridge` |
 | [`components/control-plane/current-apps/portal-current/cloudif_portal_publications.py`](../components/control-plane/current-apps/portal-current/cloudif_portal_publications.py) | GET/POST | `/v1/compose-source?` |
 | [`components/control-plane/current-apps/portal-current/cloudif_portal_publications.py`](../components/control-plane/current-apps/portal-current/cloudif_portal_publications.py) | GET/POST | `/v1/deploy` |
@@ -666,6 +666,7 @@ Catálogo estático de **733 referências de rota** encontradas nos serviços e 
 | [`components/runtime/current-apps/komodo-agent-current/cloudif-komodo-agent.py`](../components/runtime/current-apps/komodo-agent-current/cloudif-komodo-agent.py) | GET/POST | `/v1/compose-deployments/reconfigure` |
 | [`components/runtime/current-apps/komodo-agent-current/cloudif-komodo-agent.py`](../components/runtime/current-apps/komodo-agent-current/cloudif-komodo-agent.py) | GET/POST | `/v1/compose-snapshots/` |
 | [`components/runtime/current-apps/komodo-agent-current/cloudif-komodo-agent.py`](../components/runtime/current-apps/komodo-agent-current/cloudif-komodo-agent.py) | GET/POST | `/v1/compose-snapshots/deploy` |
+| [`components/runtime/current-apps/komodo-agent-current/cloudif-komodo-agent.py`](../components/runtime/current-apps/komodo-agent-current/cloudif-komodo-agent.py) | GET/POST | `/v1/compose-snapshots/rehydrate-application-current-database` |
 | [`components/runtime/current-apps/komodo-agent-current/cloudif-komodo-agent.py`](../components/runtime/current-apps/komodo-agent-current/cloudif-komodo-agent.py) | GET/POST | `/v1/compose-snapshots/rehydrate-historical` |
 | [`components/runtime/current-apps/komodo-agent-current/cloudif-komodo-agent.py`](../components/runtime/current-apps/komodo-agent-current/cloudif-komodo-agent.py) | GET/POST | `/v1/compose-source-preview-bridge` |
 | [`components/runtime/current-apps/komodo-agent-current/cloudif-komodo-agent.py`](../components/runtime/current-apps/komodo-agent-current/cloudif-komodo-agent.py) | GET/POST | `/v1/compose-sources/` |
@@ -681,9 +682,12 @@ Catálogo estático de **733 referências de rota** encontradas nos serviços e 
 | [`components/runtime/current-apps/multiservice-deployment-executor-current/cloudif-multiservice-deployment-executor.py`](../components/runtime/current-apps/multiservice-deployment-executor-current/cloudif-multiservice-deployment-executor.py) | GET/POST | `/v1/compose-deployments/promote` |
 | [`components/runtime/current-apps/multiservice-deployment-executor-current/cloudif-multiservice-deployment-executor.py`](../components/runtime/current-apps/multiservice-deployment-executor-current/cloudif-multiservice-deployment-executor.py) | GET/POST | `/v1/compose-deployments/reconfigure` |
 | [`components/runtime/current-apps/multiservice-deployment-executor-current/cloudif-multiservice-deployment-executor.py`](../components/runtime/current-apps/multiservice-deployment-executor-current/cloudif-multiservice-deployment-executor.py) | GET/POST | `/v1/compose-snapshots/deploy` |
+| [`components/runtime/current-apps/multiservice-deployment-executor-current/cloudif-multiservice-deployment-executor.py`](../components/runtime/current-apps/multiservice-deployment-executor-current/cloudif-multiservice-deployment-executor.py) | GET/POST | `/v1/compose-snapshots/rehydrate-application-current-database` |
+| [`components/runtime/current-apps/multiservice-deployment-executor-current/cloudif-multiservice-deployment-executor.py`](../components/runtime/current-apps/multiservice-deployment-executor-current/cloudif-multiservice-deployment-executor.py) | GET/POST | `/v1/compose-snapshots/rehydrate-historical` |
 | [`components/runtime/current-apps/multiservice-deployment-executor-current/cloudif-multiservice-deployment-executor.py`](../components/runtime/current-apps/multiservice-deployment-executor-current/cloudif-multiservice-deployment-executor.py) | GET/POST | `/v1/compose-source-preview-bridge` |
 | [`components/runtime/current-apps/multiservice-deployment-executor-current/cloudif-multiservice-deployment-executor.py`](../components/runtime/current-apps/multiservice-deployment-executor-current/cloudif-multiservice-deployment-executor.py) | GET/POST | `/v1/deployments` |
 | [`components/runtime/current-apps/multiservice-deployment-executor-current/cloudif-multiservice-deployment-executor.py`](../components/runtime/current-apps/multiservice-deployment-executor-current/cloudif-multiservice-deployment-executor.py) | GET/POST | `/v1/deployments/deactivate` |
+| [`components/runtime/current-apps/multiservice-deployment-executor-current/cloudif-multiservice-deployment-executor.py`](../components/runtime/current-apps/multiservice-deployment-executor-current/cloudif-multiservice-deployment-executor.py) | GET/POST | `/v1/deployments/reactivate` |
 | [`components/runtime/current-apps/multiservice-deployment-executor-current/cloudif-multiservice-deployment-executor.py`](../components/runtime/current-apps/multiservice-deployment-executor-current/cloudif-multiservice-deployment-executor.py) | GET/POST | `/v1/preview-runtime-snapshots` |
 | [`components/runtime/current-apps/multiservice-deployment-executor-current/cloudif-multiservice-deployment-executor.py`](../components/runtime/current-apps/multiservice-deployment-executor-current/cloudif-multiservice-deployment-executor.py) | GET/POST | `/v1/publication-bridges` |
 | [`components/runtime/current-apps/multiservice-deployment-executor-current/cloudif-multiservice-deployment-executor.py`](../components/runtime/current-apps/multiservice-deployment-executor-current/cloudif-multiservice-deployment-executor.py) | GET/POST | `/v1/publication-bridges/activate` |
