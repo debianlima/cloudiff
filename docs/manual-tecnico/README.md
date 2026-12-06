@@ -17,6 +17,7 @@ Este manual descreve a CloudIFF como plataforma de ensino, provisionamento, publ
 11. [Runtime unificado de projetos](11-RUNTIME-UNIFICADO.md)
 12. [Arquitetura operacional atual](12-ARQUITETURA-OPERACIONAL-ATUAL.md)
 13. [Acesso externo, Git, PostgreSQL, Supabase, MCP e OAuth](13-ACESSO-EXTERNO.md)
+14. [Autorização por grupos dos MCPs de shell](14-AUTORIZACAO-MCP-POR-GRUPOS.md)
 
 Guia transversal: [Fluxo W → H → P de publicação](../FLUXO-WHP-PUBLICACAO.md)
 
@@ -57,6 +58,7 @@ Documentação técnica, inventários e evidências.
 | [`11-RUNTIME-UNIFICADO.md`](11-RUNTIME-UNIFICADO.md) | `.md` | Documento técnico ou operacional. |
 | [`12-ARQUITETURA-OPERACIONAL-ATUAL.md`](12-ARQUITETURA-OPERACIONAL-ATUAL.md) | `.md` | Documento técnico ou operacional. |
 | [`13-ACESSO-EXTERNO.md`](13-ACESSO-EXTERNO.md) | `.md` | Documento técnico ou operacional. |
+| [`14-AUTORIZACAO-MCP-POR-GRUPOS.md`](14-AUTORIZACAO-MCP-POR-GRUPOS.md) | `.md` | Documento técnico ou operacional. |
 
 > Esta seção é gerada por `scripts/generate-directory-readmes.py`. Conteúdo manual fora dos marcadores é preservado.
 

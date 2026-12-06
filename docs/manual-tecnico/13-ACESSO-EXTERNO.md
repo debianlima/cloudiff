@@ -133,7 +133,9 @@ psql "postgresql://postgres.iff1742962-laboratoriodehardware:[YOUR-PASSWORD]@iff
 
 ## MCP remoto
 
-O endpoint público da plataforma é compartilhado; a identidade e a ACL determinam quais projetos e ferramentas cada usuário ou agente pode acessar:
+> **Escopo deste capítulo:** o endpoint abaixo é o gateway MCP do control plane. Os MCPs de shell por projeto (`/ad2/mcp` e `/pelego/mcp`), o serviço `mcp-shell` e a autorização por grupos do Authentik estão documentados no capítulo [Autorização por grupos dos MCPs de shell](14-AUTORIZACAO-MCP-POR-GRUPOS.md). Os dois contratos coexistem.
+
+O endpoint público deste gateway é compartilhado; a identidade e a ACL determinam quais projetos e ferramentas cada usuário ou agente pode acessar:
 
 ```text
 https://cloudiff.duckdns.org/cloudiff/mcp

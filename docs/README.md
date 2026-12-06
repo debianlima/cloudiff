@@ -7,6 +7,7 @@ Documentação técnica, inventários e evidências.
 
 - [Fluxo W → H → P de publicação](FLUXO-WHP-PUBLICACAO.md)
 - [Acesso externo e conexões](manual-tecnico/13-ACESSO-EXTERNO.md)
+- [Autorização por grupos dos MCPs de shell](manual-tecnico/14-AUTORIZACAO-MCP-POR-GRUPOS.md)
 
 <!-- CLOUDIFF-AUTO-DOC:BEGIN -->
 
@@ -19,6 +20,7 @@ Documentação técnica, inventários e evidências.
 | [`assets/`](assets/) | Diretório | Documentação técnica, inventários e evidências. |
 | [`manual-tecnico/`](manual-tecnico/) | Diretório | Documentação técnica, inventários e evidências. |
 | [`portal-v2/`](portal-v2/) | Diretório | Documentação técnica, inventários e evidências. |
+| [`reconciliation/`](reconciliation/) | Diretório | Documentação técnica, inventários e evidências. |
 | [`ARCHITECTURE.md`](ARCHITECTURE.md) | `.md` | Documento técnico ou operacional. |
 | [`CATALOGO-DE-AGENTES.md`](CATALOGO-DE-AGENTES.md) | `.md` | Documento técnico ou operacional. |
 | [`CATALOGO-DE-ROTAS.md`](CATALOGO-DE-ROTAS.md) | `.md` | Documento técnico ou operacional. |

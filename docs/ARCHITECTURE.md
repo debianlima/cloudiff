@@ -4,6 +4,10 @@
 
 Responsável por Portal, autorização, tenants, onboarding, MCP, monitoramento, reconciliação, publicação e auditoria.
 
+## MCPs de shell
+
+Os MCPs de shell por projeto (`/ad2/mcp` e `/pelego/mcp`) rodam no serviço `mcp-shell` e usam autorização por grupos do Authentik. O gateway MCP do control plane (`/cloudiff/mcp`) é um contrato separado. Ver [Autorização por grupos dos MCPs de shell](manual-tecnico/14-AUTORIZACAO-MCP-POR-GRUPOS.md).
+
 ## Runtime
 
 Responsável por Komodo, agentes, stacks, containers, builds e execução dos projetos.
