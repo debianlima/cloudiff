@@ -47,6 +47,8 @@ class PreviewEnsureIdempotencyTests(unittest.TestCase):
 
     def test_contended_healthy_preview_returns_without_redeploy(self):
         module=load_backend('preview_dedupe_test')
+        module._rm.project_changed=lambda *args,**kwargs: None
+        module._rm.project_changed=lambda *args,**kwargs: None
         @contextmanager
         def contended(_slug): yield True
         healthy={'ok':True,'configured':True,'healthy':True,'stageCode':'W1'}
