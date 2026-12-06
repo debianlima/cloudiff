@@ -17,6 +17,33 @@ def env():
    k,v=line.split('=',1); d[k]=v
  return d
 
+def setting(name,default=''):
+ try:
+  if name in os.environ: return str(os.environ.get(name))
+  return str(env().get(name,default))
+ except Exception: return str(default)
+
+def stage_hosts_enabled():
+ return str(setting('CLOUDIF_PUBLICATION_STAGE_HOSTS','0')).strip().lower() in ('1','true','yes','on')
+
+def publication_stage_name(num,publication_number):
+ return f'{int(num)}-p{int(publication_number)}-publication'
+
+def publication_stage_host(num,publication_number):
+ return publication_stage_name(num,publication_number)+'.cloudiff.duckdns.org'
+
+def version_projection_host(num,dep,version_data):
+ data=version_data if isinstance(version_data,dict) else {}
+ host=str(data.get('host') or '').strip().lower()
+ if re.fullmatch(r'[0-9]{1,6}-[a-z0-9][a-z0-9-]{0,62}\.cloudiff\.duckdns\.org',host): return host
+ return f'{int(num)}-d{int(dep)}.cloudiff.duckdns.org'
+
+def _stage_cert_for(state,name,host):
+ stage=(state.get('stages',{}) or {}).get(name) or {}
+ cert=str(stage.get('cert') or '')
+ if cert and cert_exists(cert) and cert_covers(cert,[host]): return cert
+ return ensure_cert(f'cloudif-stage-{name}',[host])
+
 def load_state():
  if not STATE.exists(): return {'projects':{}}
  return json.loads(STATE.read_text())
@@ -116,8 +143,10 @@ server {{
   num=int(num_s); active=int(p.get('active_deploy') or 0); stable=f'{num}.cloudiff.duckdns.org'; scert=str(p.get('stable_cert') or '')
   if active and scert:
    blocks.append(f'''server {{\n    listen 80;\n    listen [::]:80;\n    server_name {stable};\n    location ^~ /.well-known/acme-challenge/ {{ root /data/letsencrypt-acme-challenge; default_type text/plain; }}\n    location / {{ return 301 https://$host$request_uri; }}\n}}\nserver {{\n    listen 443 ssl;\n    listen [::]:443 ssl;\n    http2 on;\n    server_name {stable};\n    ssl_certificate /etc/letsencrypt/live/{scert}/fullchain.pem;\n    ssl_certificate_key /etc/letsencrypt/live/{scert}/privkey.pem;\n    include conf.d/include/ssl-ciphers.conf;\n    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;\n    add_header X-Content-Type-Options nosniff always;\n    add_header Content-Security-Policy "frame-ancestors 'self' https://cloudiff.duckdns.org" always;\n    location / {{\n        proxy_http_version 1.1;\n        proxy_set_header Host $host;\n        proxy_set_header X-Real-IP $remote_addr;\n        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;\n        proxy_set_header X-Forwarded-Proto https;\n        proxy_set_header X-Forwarded-Host $host;\n        proxy_set_header Upgrade $http_upgrade;\n        proxy_set_header Connection "upgrade";\n        proxy_pass http://10.62.91.2:18150;\n    }}\n}}''')
+  stage_hosts={name+'.cloudiff.duckdns.org' for name in state.get('stages',{})}
   for dep_s,v in sorted(p.get('versions',{}).items(),key=lambda x:int(x[0])):
-   dep=int(dep_s); host=f'{num}-d{dep}.cloudiff.duckdns.org'; cert=v['cert']
+   dep=int(dep_s); host=version_projection_host(num,dep,v); cert=v['cert']
+   if host in stage_hosts: continue
    blocks.append(f'''server {{\n    listen 80;\n    listen [::]:80;\n    server_name {host};\n    location ^~ /.well-known/acme-challenge/ {{ root /data/letsencrypt-acme-challenge; default_type text/plain; }}\n    location / {{ return 301 https://$host$request_uri; }}\n}}\nserver {{\n    listen 443 ssl;\n    listen [::]:443 ssl;\n    http2 on;\n    server_name {host};\n    ssl_certificate /etc/letsencrypt/live/{cert}/fullchain.pem;\n    ssl_certificate_key /etc/letsencrypt/live/{cert}/privkey.pem;\n    include conf.d/include/ssl-ciphers.conf;\n    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;\n    add_header X-Content-Type-Options nosniff always;\n    add_header Content-Security-Policy "frame-ancestors 'self' https://cloudiff.duckdns.org" always;\n    location / {{\n        proxy_http_version 1.1;\n        proxy_set_header Host $host;\n        proxy_set_header X-Real-IP $remote_addr;\n        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;\n        proxy_set_header X-Forwarded-Proto https;\n        proxy_set_header X-Forwarded-Host $host;\n        proxy_set_header Upgrade $http_upgrade;\n        proxy_set_header Connection "upgrade";\n        proxy_pass http://10.62.91.2:18150;\n    }}\n}}''')
  for stage_name,stage in sorted(state.get('stages',{}).items()):
   host=f'{stage_name}.cloudiff.duckdns.org';cert=str(stage.get('cert') or '')
@@ -188,7 +217,7 @@ server {{
   if not versions and a.get('version_cert'):
    versions={str(dep):{'cert':a['version_cert']}}
   for dep_s,version_data in sorted(versions.items(),key=lambda item:int(item[0])):
-   version_dep=int(dep_s);pairs.append((f'{version_dep}.{alias}.cloudiff.duckdns.org',str(version_data.get('cert') or ''),f'{num}-d{version_dep}.cloudiff.duckdns.org'))
+   version_dep=int(dep_s);pairs.append((f'{version_dep}.{alias}.cloudiff.duckdns.org',str(version_data.get('cert') or ''),version_projection_host(num,version_dep,version_data)))
   for host,hostcert,target in pairs:
    blocks.append('server {\n'
     '    listen 80;\n'
@@ -283,14 +312,17 @@ def reserve_alias(state,num,alias):
  return {'ok':True,'alias':alias,'stable_url':'https://'+stable+'/','active':False,'reserved':True}
 
 
-def ensure_alias(state,num,dep,alias):
+def ensure_alias(state,num,dep,alias,publication=None):
  if not re.fullmatch(r'[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?',alias) or alias.isdigit(): raise ValueError('invalid_alias')
+ num=int(num);dep=int(dep)
  aliases=state.setdefault('aliases',{})
  if alias in state.get('tenants',{}): raise ValueError('alias_in_use')
  current=aliases.get(alias)
- if current and int(current.get('public_number'))!=int(num): raise ValueError('alias_in_use')
+ if current and int(current.get('public_number'))!=num: raise ValueError('alias_in_use')
+ project_version=((state.get('projects',{}).get(str(num)) or {}).get('versions') or {}).get(str(dep)) or {}
+ target_host=str(project_version.get('host') or '').strip().lower() or f'{num}-d{dep}.cloudiff.duckdns.org'
  stable=f'{alias}.cloudiff.duckdns.org'; version=f'{dep}.{alias}.cloudiff.duckdns.org'
- cert=str((current or {}).get('cert') or '');version_cert=str((((current or {}).get('versions') or {}).get(str(int(dep))) or {}).get('cert') or '')
+ cert=str((current or {}).get('cert') or '');version_cert=str((((current or {}).get('versions') or {}).get(str(dep)) or {}).get('cert') or '')
  if not cert or not version_cert:
   previous=_bootstrap_alias_http(state,num,dep,alias)
   try:
@@ -298,20 +330,34 @@ def ensure_alias(state,num,dep,alias):
    if not version_cert:version_cert=ensure_cert(f'cloudif-alias-{alias}-d{dep}',[version])
   except Exception:
    _restore_alias_after_bootstrap(state,alias,previous);raise
- item=aliases.setdefault(alias,{'public_number':int(num),'active_deploy':int(dep),'cert':cert,'versions':{}})
- item['public_number']=int(num);item['active_deploy']=int(dep);item['cert']=cert;item.setdefault('versions',{})[str(dep)]={'cert':version_cert};item['status']='active';item['updated_at']=time.strftime('%Y-%m-%dT%H:%M:%SZ',time.gmtime())
+ item=aliases.setdefault(alias,{'public_number':num,'active_deploy':dep,'cert':cert,'versions':{}})
+ item['public_number']=num;item['active_deploy']=dep;item['cert']=cert;item.setdefault('versions',{});item['status']='active';item['updated_at']=time.strftime('%Y-%m-%dT%H:%M:%SZ',time.gmtime())
+ record={'cert':version_cert,'host':target_host}
+ if publication not in (None,''): record['publication_number']=int(publication)
+ item['versions'][str(dep)]=record
  return {'ok':True,'alias':alias,'stable_url':'https://'+stable+'/','version_url':'https://'+version+'/','active':True,'reserved':False}
 
-def ensure_version(state,num,dep):
+def ensure_version(state,num,dep,publication=None):
  num=int(num);dep=int(dep)
  if not (1 <= num <= 999999999 and 1 <= dep <= 999999): raise ValueError('invalid_number')
- version=f'{num}-d{dep}.cloudiff.duckdns.org';p=state.setdefault('projects',{}).setdefault(str(num),{'active_deploy':0,'versions':{}})
- cert=p.setdefault('versions',{}).get(str(dep),{}).get('cert') or ensure_cert(f'cloudif-p{num}-d{dep}',[version])
- p.setdefault('versions',{})[str(dep)]={'cert':cert,'created_at':time.strftime('%Y-%m-%dT%H:%M:%SZ',time.gmtime())}
- return {'ok':True,'public_number':num,'deploy_number':dep,'version_url':'https://'+version+'/'}
+ p=state.setdefault('projects',{}).setdefault(str(num),{'active_deploy':0,'versions':{}})
+ p.setdefault('versions',{})
+ if publication is not None and str(publication).strip()!='':
+  publication=int(publication)
+  if not (1 <= publication <= 999999): raise ValueError('invalid_publication')
+  name=publication_stage_name(num,publication);host=publication_stage_host(num,publication)
+  cert=_stage_cert_for(state,name,host)
+  p['versions'][str(dep)]={'cert':cert,'host':host,'projection':'stage','stage_code':'P'+str(publication),'publication_number':publication,'created_at':time.strftime('%Y-%m-%dT%H:%M:%SZ',time.gmtime())}
+  return {'ok':True,'public_number':num,'deploy_number':dep,'publication_number':publication,'stage_code':'P'+str(publication),'projection':'stage','version_url':'https://'+host+'/'}
+ version=f'{num}-d{dep}.cloudiff.duckdns.org'
+ existing=dict(p['versions'].get(str(dep)) or {})
+ cert=str(existing.get('cert') or '') or ensure_cert(f'cloudif-p{num}-d{dep}',[version])
+ existing.update({'cert':cert,'projection':'deploy','created_at':existing.get('created_at') or time.strftime('%Y-%m-%dT%H:%M:%SZ',time.gmtime())})
+ p['versions'][str(dep)]=existing
+ return {'ok':True,'public_number':num,'deploy_number':dep,'projection':'deploy','version_url':'https://'+version+'/'}
 
 def version_publish(payload):
- state=load_state();result=ensure_version(state,int(payload.get('public_number')),int(payload.get('deploy_number')));render(state);save_state(state);return result
+ state=load_state();result=ensure_version(state,int(payload.get('public_number')),int(payload.get('deploy_number')),payload.get('publication_number'));render(state);save_state(state);return result
 
 def ensure_stage(state,num,stage,number):
  num=int(num);number=int(number);stage=str(stage or '').strip().lower();labels={'preview':('w','preview'),'homologation':('h','homologation'),'publication':('p','publication')}
@@ -346,10 +392,16 @@ def alias_publish(payload):
 def publish(payload):
  num=int(payload.get('public_number')); dep=int(payload.get('deploy_number'))
  if not (1 <= num <= 999999999 and 1 <= dep <= 999999): raise ValueError('invalid_number')
- stable=f'{num}.cloudiff.duckdns.org'; version=f'{num}-d{dep}.cloudiff.duckdns.org'
- state=load_state(); ensure_version(state,num,dep); p=state.setdefault('projects',{}).setdefault(str(num),{'active_deploy':dep,'versions':{}})
+ publication=payload.get('publication_number')
+ use_stage=stage_hosts_enabled()
+ if use_stage and (publication is None or str(publication).strip()==''): raise ValueError('publication_number_required')
+ stable=f'{num}.cloudiff.duckdns.org'
+ state=load_state()
+ version_info=ensure_version(state,num,dep,publication if use_stage else None)
+ version=str(version_info.get('version_url') or '').split('://',1)[-1].strip('/')
+ p=state.setdefault('projects',{}).setdefault(str(num),{'active_deploy':dep,'versions':{}})
  # Reuse the combined pilot certificate when present, otherwise use separate certificates.
- if num==1006 and cert_exists('cloudif-p1006'):
+ if (not use_stage) and num==1006 and cert_exists('cloudif-p1006'):
   stable_cert='cloudif-p1006'
   if dep == 1:
    version_cert='cloudif-p1006'
@@ -359,12 +411,15 @@ def publish(payload):
    version_cert=existing_v or ensure_cert(f'cloudif-p{num}-d{dep}',[version])
  else:
   stable_cert=p.get('stable_cert') or ensure_cert(f'cloudif-p{num}',[stable])
-  version_cert=p.get('versions',{}).get(str(dep),{}).get('cert') or ensure_cert(f'cloudif-p{num}-d{dep}',[version])
- p['stable_cert']=stable_cert; p['active_deploy']=dep; p.setdefault('versions',{})[str(dep)]={'cert':version_cert,'created_at':time.strftime('%Y-%m-%dT%H:%M:%SZ',time.gmtime())}
+  version_cert=str((p.get('versions',{}).get(str(dep)) or {}).get('cert') or '') or ensure_cert(f'cloudif-p{num}-d{dep}',[version])
+ p['stable_cert']=stable_cert; p['active_deploy']=dep
+ record=dict(p.setdefault('versions',{}).get(str(dep)) or {})
+ record.update({'cert':version_cert,'created_at':record.get('created_at') or time.strftime('%Y-%m-%dT%H:%M:%SZ',time.gmtime())})
+ p['versions'][str(dep)]=record
  alias=str(payload.get('alias') or '').strip().lower()
- if alias: ensure_alias(state,num,dep,alias)
+ if alias: ensure_alias(state,num,dep,alias,publication if use_stage else None)
  render(state); save_state(state)
- return {'ok':True,'public_number':num,'deploy_number':dep,'stable_url':'https://'+stable+'/','version_url':'https://'+version+'/'}
+ return {'ok':True,'public_number':num,'deploy_number':dep,'projection':version_info.get('projection'),'stable_url':'https://'+stable+'/','version_url':'https://'+version+'/'}
 
 def unpublish(payload):
  num=int(payload.get('public_number'))
