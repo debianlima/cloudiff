@@ -322,6 +322,19 @@ def _remove_labeled_resources(compose_projects):
     return removed
 
 
+def _sync_mcp_group(tenant, delete=False):
+    """Desvincula o grupo MCP do tenant; nunca bloqueia a exclusão."""
+    try:
+        try:
+            from cloudif_mcp_groups import release_project_group
+        except Exception:
+            sys.path.insert(0, "/srv/cloudif/lib")
+            from cloudif_mcp_groups import release_project_group
+        return release_project_group(tenant, delete=delete)
+    except Exception as exc:  # noqa: BLE001 - exclusão segue sem o grupo
+        return {"ok": False, "warning": type(exc).__name__ + ": " + str(exc)[:300]}
+
+
 def execute(tenant, confirmation, actor, progress=None):
     progress = progress or (lambda *_args, **_kwargs: None)
     progress("Validação", "running", "Conferindo tenant, vínculos e proteção")
@@ -421,6 +434,7 @@ def execute(tenant, confirmation, actor, progress=None):
     }
     if not result["ok"]:
         result["error"] = "tenant_delete_verification_failed"
+    result['mcp_group'] = _sync_mcp_group(tenant, delete=bool(result['ok']))
     (audit / "result.json").write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n")
     return result
 

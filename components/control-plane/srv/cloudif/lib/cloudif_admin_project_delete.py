@@ -7,6 +7,7 @@ import os
 import shutil
 import sqlite3
 import subprocess
+import sys
 import threading
 import time
 import traceback
@@ -487,7 +488,56 @@ def _cleanup_already_deleted(slug, actor, progress):
     provision_dir=PROVISIONING/slug
     if provision_dir.exists(): shutil.rmtree(provision_dir);removed_paths.append(str(provision_dir))
     ok=bool(publication.get('ok') and runtime.get('ok') and remote.get('ok'))
-    return {'ok':ok,'already_deleted':True,'slug':slug,'actor':actor,'tenant_preserved':tenant,'public_number_reserved':public_number,'publication':publication,'runtime_destroy':runtime,'remote':remote,'agent_identity':agent_identity,'onboarding_state':onboarding_state,'observability':observability,'backup_state':backup_state,'removed_paths':removed_paths,'message':'Projeto já excluído; resíduos verificados e removidos.' if ok else 'Projeto já excluído do Portal, mas ainda há resíduos a verificar.','finished_at':time.strftime('%Y-%m-%dT%H:%M:%S%z')}
+    result = {'ok':ok,'already_deleted':True,'slug':slug,'actor':actor,'tenant_preserved':tenant,'public_number_reserved':public_number,'publication':publication,'runtime_destroy':runtime,'remote':remote,'agent_identity':agent_identity,'onboarding_state':onboarding_state,'observability':observability,'backup_state':backup_state,'removed_paths':removed_paths,'message':'Projeto já excluído; resíduos verificados e removidos.' if ok else 'Projeto já excluído do Portal, mas ainda há resíduos a verificar.','finished_at':time.strftime('%Y-%m-%dT%H:%M:%S%z')}
+    tenant_name = tenant or ''
+    result['mcp_group'] = _sync_mcp_group(tenant_name, delete=_tenant_group_removable(slug, tenant_name))
+    return result
+
+
+def _sync_mcp_group(tenant, delete=False):
+    """Desvincula o grupo MCP do projeto/tenant; nunca bloqueia a exclusão."""
+    if not tenant:
+        return {"ok": True, "skipped": True, "reason": "tenantless_project"}
+    try:
+        try:
+            from cloudif_mcp_groups import release_project_group
+        except Exception:
+            sys.path.insert(0, "/srv/cloudif/lib")
+            from cloudif_mcp_groups import release_project_group
+        return release_project_group(tenant, delete=delete)
+    except Exception as exc:  # noqa: BLE001 - exclusão segue sem o grupo
+        return {"ok": False, "warning": type(exc).__name__ + ": " + str(exc)[:300]}
+
+
+def _tenant_group_removable(slug, tenant):
+    """True only when the tenant is provably gone: dir, registry and DB agree."""
+    if not tenant:
+        return False
+    try:
+        if (Path("/srv/cloudif/tenants") / tenant).is_dir():
+            return False
+    except Exception:
+        return False
+    try:
+        with open("/srv/cloudif/registry/tenants.csv", newline="", encoding="utf-8") as fh:
+            import csv
+            if any((row.get("tenant") or "").strip() == tenant for row in csv.DictReader(fh)):
+                return False
+    except Exception:
+        return False
+    try:
+        con = sqlite3.connect(str(DB))
+        try:
+            row = con.execute(
+                "select count(*) from projects where tenant=? and slug<>?", (tenant, slug)
+            ).fetchone()
+        finally:
+            con.close()
+        if row and int(row[0]) > 0:
+            return False
+    except Exception:
+        return False
+    return True
 
 
 def execute(slug, confirmation, actor, progress=None):
@@ -592,6 +642,8 @@ def execute(slug, confirmation, actor, progress=None):
         'finished_at': time.strftime('%Y-%m-%dT%H:%M:%S%z'),
         'secrets_exposed': False,
     }
+    tenant = plan.get('tenant_preserved') or ''
+    result['mcp_group'] = _sync_mcp_group(tenant, delete=_tenant_group_removable(slug, tenant))
     (audit / 'result.json').write_text(json.dumps(result, ensure_ascii=False, indent=2) + '\n')
     return result
 

@@ -10,6 +10,7 @@ PUBLIC_HOST="cloudiff.duckdns.org"
 
 TENANT="$(echo "$TENANT_RAW" | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9._-]+/-/g; s/^[._-]+//; s/[._-]+$//')"
 [ -n "$TENANT" ] || { echo "Tenant inválido"; exit 1; }
+OWNER="${2:-}"
 
 TDIR="$BASE/tenants/$TENANT"
 LOCK_ROOT="/run/cloudif-operation-locks"
@@ -305,3 +306,11 @@ fi
 echo "Tenant pronto: $TENANT"
 echo "URL: https://${TENANT}.cloudiff.duckdns.org/"
 echo "Credencial interna do dashboard está em: $TDIR/.env"
+
+# CloudIFF: garante o grupo MCP do projeto/tenant. Falha aqui não bloqueia o deploy.
+if [ -f /srv/cloudif/lib/cloudif_mcp_groups.py ]; then
+  python3 /srv/cloudif/lib/cloudif_mcp_groups.py ensure --tenant "$TENANT" --owner "$OWNER" \
+    || echo "AVISO: grupo MCP de $TENANT não reconciliado (deploy continua)." >&2
+else
+  echo "AVISO: helper de grupos MCP ausente; grupo de $TENANT não reconciliado." >&2
+fi

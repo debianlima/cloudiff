@@ -1556,6 +1556,26 @@ def persist_portal_state(report):
     except Exception as exc:
         log("PORTAL_STATE_PERSIST_ERROR " + type(exc).__name__ + ": " + str(exc))
 
+def _sync_mcp_group(job, report):
+    """Garante o grupo CloudIFF-<Projeto>-MCP; nunca bloqueia o provisionamento."""
+    try:
+        try:
+            from cloudif_mcp_groups import ensure_project_group
+        except Exception:
+            sys.path.insert(0, "/srv/cloudif/lib")
+            from cloudif_mcp_groups import ensure_project_group
+        user = job.get("user") if isinstance(job.get("user"), dict) else {}
+        result = ensure_project_group(
+            report.get("tenant") or job.get("tenant") or "",
+            owner=str(user.get("username") or job.get("owner") or job.get("requested_by") or ""),
+            email=str(user.get("email") or ""),
+        )
+        log(("MCP_GROUP_OK " if result.get("ok") else "MCP_GROUP_WARNING ")
+            + json.dumps(result, ensure_ascii=False))
+    except Exception as exc:  # noqa: BLE001 - provisionamento segue sem o grupo
+        log("MCP_GROUP_WARNING " + type(exc).__name__ + ": " + str(exc)[:300])
+
+
 def main():
     load_env_files()
 
@@ -1596,6 +1616,7 @@ def main():
     report["ok"] = all(c.get("ok") for c in report["components"].values())
     path = save_report(report)
     persist_portal_state(report)
+    _sync_mcp_group(job, report)
 
     log(f"REAL_DONE slug={report['slug']} ok={report['ok']} report={path}")
     return 0 if report["ok"] else 1

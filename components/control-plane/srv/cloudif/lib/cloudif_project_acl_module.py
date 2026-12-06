@@ -6,6 +6,7 @@ import urllib.parse
 import urllib.request
 import json
 import os
+import sys
 from pathlib import Path
 
 DB = "/var/lib/cloudif/portal/cloudif-portal.db"
@@ -186,6 +187,43 @@ def is_owner_principal(slug, principal, role="", user=None):
 
     return False
 
+
+def _mcp_group_tenant(slug):
+    row = project_row(slug)
+    return str(row.get("tenant") or "").strip()
+
+
+def _mcp_log(result):
+    payload = json.dumps(result, ensure_ascii=False, sort_keys=True)
+    sys.stderr.write(("MCP_GROUP_OK " if result.get("ok") else "MCP_GROUP_WARNING ") + payload + "\n")
+
+
+def _mcp_member_sync(slug, principal, principal_type="user", unlink=False):
+    """Sincroniza o grupo CloudIFF-<Projeto>-MCP; nunca bloqueia a ACL."""
+    principal = str(principal or "").strip()
+    if str(principal_type or "user").strip().lower() != "user":
+        return {"ok": True, "skipped": True, "reason": "non_user_principal"}
+    if not principal:
+        return {"ok": True, "skipped": True, "reason": "missing_principal"}
+    tenant = _mcp_group_tenant(slug)
+    if not tenant:
+        return {"ok": True, "skipped": True, "reason": "tenantless_project"}
+    try:
+        try:
+            import cloudif_mcp_groups as groups
+        except Exception:
+            sys.path.insert(0, "/srv/cloudif/lib")
+            import cloudif_mcp_groups as groups
+        if unlink:
+            result = groups.unlink_project_member(tenant, principal)
+        else:
+            result = groups.ensure_project_group(tenant, owner=principal)
+    except Exception as exc:  # noqa: BLE001 - ACL segue sem o grupo
+        result = {"ok": False, "warning": type(exc).__name__ + ": " + str(exc)[:300]}
+    _mcp_log(result)
+    return result
+
+
 def sync_komodo_acl(slug):
     row=project_row(slug);owner=str(row.get('owner') or '').strip().lower()
     cfg,raw=acl_rows(slug);acl=[]
@@ -235,6 +273,7 @@ def add_acl(slug, principal, principal_type="user", role="access", user=None):
         existing = c.execute(f"SELECT COUNT(*) FROM {table} WHERE {where}", params).fetchone()[0]
 
         if existing:
+            _mcp_member_sync(slug, principal, principal_type)
             raise RuntimeError("Permissão já existe. Remova primeiro para recriar.")
 
         values = {
@@ -264,6 +303,7 @@ def add_acl(slug, principal, principal_type="user", role="access", user=None):
 
         c.execute(sql, [values[x] for x in colnames])
         c.commit()
+        _mcp_member_sync(slug, principal, principal_type)
         sync=sync_komodo_acl(slug)
         if not sync.get('ok'): raise RuntimeError('Permissão salva, mas a sincronização com o Komodo falhou: '+str(sync.get('error') or 'erro'))
         return "Permissão adicionada."
@@ -293,9 +333,12 @@ def remove_acl(slug, principal, principal_type="", role="", user=None, row_id=""
                 nrow = normalize_acl_row(cfg, dict(row))
                 if is_owner_principal(slug, nrow["principal"], nrow["role"], user):
                     raise RuntimeError("Operação bloqueada: é proibido remover o próprio dono/proprietário do projeto.")
+                principal = principal or nrow["principal"]
+                principal_type = principal_type or nrow["type"]
 
             c.execute(f"DELETE FROM {table} WHERE {cfg['id_col']}=?", (row_id,))
             c.commit()
+            _mcp_member_sync(slug, principal, principal_type, unlink=True)
             sync=sync_komodo_acl(slug)
             if not sync.get('ok'): raise RuntimeError('Permissão removida no Portal, mas a sincronização com o Komodo falhou: '+str(sync.get('error') or 'erro'))
             return "Permissão removida."
@@ -313,6 +356,7 @@ def remove_acl(slug, principal, principal_type="", role="", user=None, row_id=""
 
         c.execute(f"DELETE FROM {table} WHERE {where}", params)
         c.commit()
+        _mcp_member_sync(slug, principal, principal_type, unlink=True)
         sync=sync_komodo_acl(slug)
         if not sync.get('ok'): raise RuntimeError('Permissão removida no Portal, mas a sincronização com o Komodo falhou: '+str(sync.get('error') or 'erro'))
         return "Permissão removida."

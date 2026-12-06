@@ -205,7 +205,7 @@ if [ ! -d "$TDIR" ]; then
   fi
 
   echo "==> Criando tenant"
-  "$CREATE_SCRIPT" "$TENANT"
+  "$CREATE_SCRIPT" "$TENANT" "$USERNAME"
 
 elif ! router_has_tenant; then
   NEEDS_RENDER=1
