@@ -2,6 +2,8 @@
 
 A CloudIFF mantém o código-fonte separado da infraestrutura. O repositório do usuário contém apenas a aplicação; Dockerfile, Compose, Apache, Supervisor, healthcheck, imagens e metadados são gerados pela plataforma fora do Git.
 
+A **imagem-base** do runtime (`cloudif/runtime-apache-php8.3-node22:v2`) é construída pela plataforma e não fica no repositório do projeto; ela já inclui o stack gerenciado conforme o runtime escolhido.
+
 ```mermaid
 flowchart LR
   G[Forgejo: código na raiz] --> W[W1 · Preview fixo]
