@@ -1086,6 +1086,16 @@ def recreate_preview(slug,user,source='production'):
     data.update({'url':_stage_identity(num,'preview',generation)['url'],'stageCode':'W'+str(generation)});return data
 
 
+def _assert_unique_deploy_number(con,slug,deploy_number,candidate_number):
+    slug=str(slug or '').strip();deploy_number=int(deploy_number);candidate_number=int(candidate_number or 0)
+    if deploy_number<1:raise RuntimeError('deploy_number_invalid')
+    row=con.execute("select candidate_number,status from publication_candidates where project_slug=? and deploy_number=? and candidate_number<>? and status not in ('rejected','cancelled','published') order by id desc limit 1",(slug,deploy_number,candidate_number)).fetchone()
+    if row:raise RuntimeError('deploy_number_not_unique: candidato '+str(int(row[0])))
+    row=con.execute('select candidate_number,publication_number from production_releases where project_slug=? and deploy_number=? and candidate_number<>? order by id desc limit 1',(slug,deploy_number,candidate_number)).fetchone()
+    if row:raise RuntimeError('deploy_number_not_unique: release P'+str(int(row[1] or 0)))
+    return {'ok':True,'project':slug,'deploy_number':deploy_number,'candidate_number':candidate_number}
+
+
 def _next_candidate(con,slug):
     a=int(con.execute('select coalesce(max(candidate_number),0) from publication_candidates where project_slug=?',(slug,)).fetchone()[0] or 0)
     b=int(con.execute('select coalesce(max(deploy_number),0) from project_publications where project_slug=?',(slug,)).fetchone()[0] or 0)
@@ -1159,6 +1169,8 @@ def _next_publication(con,slug):
       int(con.execute("select coalesce(max(publication_number),0) from publication_jobs where project_slug=? and operation='production_release' and publication_number>0",(slug,)).fetchone()[0] or 0),
       int(con.execute('select coalesce(max(publication_number),0) from production_activation_requests where project_slug=?',(slug,)).fetchone()[0] or 0),
       int(con.execute('select coalesce(max(publication_number),0) from publication_number_reservations where project_slug=?',(slug,)).fetchone()[0] or 0),
+      int(con.execute('select coalesce(max(deploy_number),0) from publication_candidates where project_slug=?',(slug,)).fetchone()[0] or 0),
+      int(con.execute('select coalesce(max(deploy_number),0) from production_releases where project_slug=?',(slug,)).fetchone()[0] or 0),
     ]
     return max(values)+1
 
@@ -1254,6 +1266,7 @@ def publish_homologated_candidate(slug,candidate_number,user,progress=None,publi
     if not authorization_checked and not _can_publish(con,slug,user):con.close();raise PermissionError('Você não está autorizado a publicar este projeto em Produção.')
     candidate=con.execute('select * from publication_candidates where project_slug=? and candidate_number=?',(slug,int(candidate_number))).fetchone()
     if not candidate or candidate['status']!='homologated':con.close();raise RuntimeError('O candidato precisa estar homologado antes da publicação.')
+    _assert_unique_deploy_number(con,slug,int(candidate['deploy_number']),int(candidate['candidate_number']))
     publication=int(publication_number or _next_publication(con,slug));num=int(candidate['public_number']);alias_row=con.execute('select alias from project_publication_aliases where project_slug=?',(slug,)).fetchone();alias=str(alias_row[0]) if alias_row else '';actor=(user.get('username') or 'portal').strip().lower();con.close()
     candidate_runtime=_candidate_runtime_metadata(candidate)
     if candidate_runtime.get('runtimeKind')=='compose-snapshot':return _publish_linked_compose_homologated_candidate(slug,candidate,project,publication,alias,actor,progress)
