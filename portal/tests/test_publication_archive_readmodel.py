@@ -16,8 +16,10 @@ class PublicationArchiveReadModelTests(unittest.TestCase):
     def test_delete_action_reloads_dynamic_model(self):
         self.assertIn("await post(operation, payload);",JS)
         self.assertIn("await load();",JS)
-        self.assertIn("production-history-delete",JS)
-        self.assertIn("operation.startsWith('production/history/')",JS)
+        self.assertIn('data-release-action="production-history-prepare"',JS)
+        self.assertIn('data-release-action="production-history-stop"',JS)
+        self.assertIn("act('production/history/prepare'",JS)
+        self.assertIn("act('production/history/stop'",JS)
         self.assertIn("status: 'succeeded'",JS)
         self.assertIn('deixará de aparecer nas listas',JS)
         self.assertIn("${deleteAllowed?`<button",JS)
