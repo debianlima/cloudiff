@@ -1,14 +1,184 @@
 # Inventário de arquivos
 
-Este catálogo descreve **1157 arquivos versionados**. Ele é regenerado pelo script de documentação.
+Este catálogo descreve **1508 arquivos versionados**. Ele é regenerado pelo script de documentação.
 
 | Caminho | Finalidade |
 |---|---|
+| [`.agents/skills/impeccable/SKILL.md`](../.agents/skills/impeccable/SKILL.md) | Documento técnico ou operacional. |
+| [`.agents/skills/impeccable/agents/impeccable_asset_producer.toml`](../.agents/skills/impeccable/agents/impeccable_asset_producer.toml) | Arquivo de suporte da plataforma. |
+| [`.agents/skills/impeccable/agents/impeccable_documenter.toml`](../.agents/skills/impeccable/agents/impeccable_documenter.toml) | Arquivo de suporte da plataforma. |
+| [`.agents/skills/impeccable/agents/impeccable_finish_reviewer.toml`](../.agents/skills/impeccable/agents/impeccable_finish_reviewer.toml) | Arquivo de suporte da plataforma. |
+| [`.agents/skills/impeccable/agents/impeccable_manual_edit_applier.toml`](../.agents/skills/impeccable/agents/impeccable_manual_edit_applier.toml) | Arquivo de suporte da plataforma. |
+| [`.agents/skills/impeccable/agents/openai.yaml`](../.agents/skills/impeccable/agents/openai.yaml) | Configuração declarativa YAML. |
+| [`.agents/skills/impeccable/reference/adapt.md`](../.agents/skills/impeccable/reference/adapt.md) | Documento técnico ou operacional. |
+| [`.agents/skills/impeccable/reference/adapt.native.md`](../.agents/skills/impeccable/reference/adapt.native.md) | Documento técnico ou operacional. |
+| [`.agents/skills/impeccable/reference/android.md`](../.agents/skills/impeccable/reference/android.md) | Documento técnico ou operacional. |
+| [`.agents/skills/impeccable/reference/animate.md`](../.agents/skills/impeccable/reference/animate.md) | Documento técnico ou operacional. |
+| [`.agents/skills/impeccable/reference/audit.md`](../.agents/skills/impeccable/reference/audit.md) | Documento técnico ou operacional. |
+| [`.agents/skills/impeccable/reference/audit.native.md`](../.agents/skills/impeccable/reference/audit.native.md) | Documento técnico ou operacional. |
+| [`.agents/skills/impeccable/reference/bolder.md`](../.agents/skills/impeccable/reference/bolder.md) | Documento técnico ou operacional. |
+| [`.agents/skills/impeccable/reference/clarify.md`](../.agents/skills/impeccable/reference/clarify.md) | Documento técnico ou operacional. |
+| [`.agents/skills/impeccable/reference/colorize.md`](../.agents/skills/impeccable/reference/colorize.md) | Documento técnico ou operacional. |
+| [`.agents/skills/impeccable/reference/craft-floor.md`](../.agents/skills/impeccable/reference/craft-floor.md) | Documento técnico ou operacional. |
+| [`.agents/skills/impeccable/reference/craft.md`](../.agents/skills/impeccable/reference/craft.md) | Documento técnico ou operacional. |
+| [`.agents/skills/impeccable/reference/critique.md`](../.agents/skills/impeccable/reference/critique.md) | Documento técnico ou operacional. |
+| [`.agents/skills/impeccable/reference/degraded/asset-producer.md`](../.agents/skills/impeccable/reference/degraded/asset-producer.md) | Documento técnico ou operacional. |
+| [`.agents/skills/impeccable/reference/degraded/documenter.md`](../.agents/skills/impeccable/reference/degraded/documenter.md) | Documento técnico ou operacional. |
+| [`.agents/skills/impeccable/reference/degraded/finish-reviewer.md`](../.agents/skills/impeccable/reference/degraded/finish-reviewer.md) | Documento técnico ou operacional. |
+| [`.agents/skills/impeccable/reference/degraded/manual-edit-applier.md`](../.agents/skills/impeccable/reference/degraded/manual-edit-applier.md) | Documento técnico ou operacional. |
+| [`.agents/skills/impeccable/reference/delight.md`](../.agents/skills/impeccable/reference/delight.md) | Documento técnico ou operacional. |
+| [`.agents/skills/impeccable/reference/distill.md`](../.agents/skills/impeccable/reference/distill.md) | Documento técnico ou operacional. |
+| [`.agents/skills/impeccable/reference/doctor.md`](../.agents/skills/impeccable/reference/doctor.md) | Documento técnico ou operacional. |
+| [`.agents/skills/impeccable/reference/document.md`](../.agents/skills/impeccable/reference/document.md) | Documento técnico ou operacional. |
+| [`.agents/skills/impeccable/reference/extract.md`](../.agents/skills/impeccable/reference/extract.md) | Documento técnico ou operacional. |
+| [`.agents/skills/impeccable/reference/harden.md`](../.agents/skills/impeccable/reference/harden.md) | Documento técnico ou operacional. |
+| [`.agents/skills/impeccable/reference/hooks.md`](../.agents/skills/impeccable/reference/hooks.md) | Documento técnico ou operacional. |
+| [`.agents/skills/impeccable/reference/init.md`](../.agents/skills/impeccable/reference/init.md) | Documento técnico ou operacional. |
+| [`.agents/skills/impeccable/reference/ios.md`](../.agents/skills/impeccable/reference/ios.md) | Documento técnico ou operacional. |
+| [`.agents/skills/impeccable/reference/layout.md`](../.agents/skills/impeccable/reference/layout.md) | Documento técnico ou operacional. |
+| [`.agents/skills/impeccable/reference/live-setup.md`](../.agents/skills/impeccable/reference/live-setup.md) | Documento técnico ou operacional. |
+| [`.agents/skills/impeccable/reference/live.md`](../.agents/skills/impeccable/reference/live.md) | Documento técnico ou operacional. |
+| [`.agents/skills/impeccable/reference/new-work.md`](../.agents/skills/impeccable/reference/new-work.md) | Documento técnico ou operacional. |
+| [`.agents/skills/impeccable/reference/onboard.md`](../.agents/skills/impeccable/reference/onboard.md) | Documento técnico ou operacional. |
+| [`.agents/skills/impeccable/reference/operate.md`](../.agents/skills/impeccable/reference/operate.md) | Documento técnico ou operacional. |
+| [`.agents/skills/impeccable/reference/optimize.md`](../.agents/skills/impeccable/reference/optimize.md) | Documento técnico ou operacional. |
+| [`.agents/skills/impeccable/reference/overdrive.md`](../.agents/skills/impeccable/reference/overdrive.md) | Documento técnico ou operacional. |
+| [`.agents/skills/impeccable/reference/polish.md`](../.agents/skills/impeccable/reference/polish.md) | Documento técnico ou operacional. |
+| [`.agents/skills/impeccable/reference/quieter.md`](../.agents/skills/impeccable/reference/quieter.md) | Documento técnico ou operacional. |
+| [`.agents/skills/impeccable/reference/routing.md`](../.agents/skills/impeccable/reference/routing.md) | Documento técnico ou operacional. |
+| [`.agents/skills/impeccable/reference/shape.md`](../.agents/skills/impeccable/reference/shape.md) | Documento técnico ou operacional. |
+| [`.agents/skills/impeccable/reference/typeset.md`](../.agents/skills/impeccable/reference/typeset.md) | Documento técnico ou operacional. |
+| [`.agents/skills/impeccable/reference/visualize.md`](../.agents/skills/impeccable/reference/visualize.md) | Documento técnico ou operacional. |
+| [`.agents/skills/impeccable/scripts/command-metadata.json`](../.agents/skills/impeccable/scripts/command-metadata.json) | Configuração, inventário, evidência ou estado serializado em JSON. |
+| [`.agents/skills/impeccable/scripts/concept-seed.mjs`](../.agents/skills/impeccable/scripts/concept-seed.mjs) | Arquivo de suporte da plataforma. |
+| [`.agents/skills/impeccable/scripts/context-signals.mjs`](../.agents/skills/impeccable/scripts/context-signals.mjs) | Arquivo de suporte da plataforma. |
+| [`.agents/skills/impeccable/scripts/context.mjs`](../.agents/skills/impeccable/scripts/context.mjs) | Arquivo de suporte da plataforma. |
+| [`.agents/skills/impeccable/scripts/critique-storage.mjs`](../.agents/skills/impeccable/scripts/critique-storage.mjs) | Arquivo de suporte da plataforma. |
+| [`.agents/skills/impeccable/scripts/detect-csp.mjs`](../.agents/skills/impeccable/scripts/detect-csp.mjs) | Arquivo de suporte da plataforma. |
+| [`.agents/skills/impeccable/scripts/detect.mjs`](../.agents/skills/impeccable/scripts/detect.mjs) | Arquivo de suporte da plataforma. |
+| [`.agents/skills/impeccable/scripts/detector/browser/injected/index.mjs`](../.agents/skills/impeccable/scripts/detector/browser/injected/index.mjs) | Arquivo de suporte da plataforma. |
+| [`.agents/skills/impeccable/scripts/detector/cli/main.mjs`](../.agents/skills/impeccable/scripts/detector/cli/main.mjs) | Arquivo de suporte da plataforma. |
+| [`.agents/skills/impeccable/scripts/detector/design-system.mjs`](../.agents/skills/impeccable/scripts/detector/design-system.mjs) | Arquivo de suporte da plataforma. |
+| [`.agents/skills/impeccable/scripts/detector/detect-antipatterns-browser.js`](../.agents/skills/impeccable/scripts/detector/detect-antipatterns-browser.js) | Comportamento JavaScript da interface ou automação. |
+| [`.agents/skills/impeccable/scripts/detector/detect-antipatterns.mjs`](../.agents/skills/impeccable/scripts/detector/detect-antipatterns.mjs) | Arquivo de suporte da plataforma. |
+| [`.agents/skills/impeccable/scripts/detector/engines/browser/detect-url.mjs`](../.agents/skills/impeccable/scripts/detector/engines/browser/detect-url.mjs) | Arquivo de suporte da plataforma. |
+| [`.agents/skills/impeccable/scripts/detector/engines/regex/detect-text.mjs`](../.agents/skills/impeccable/scripts/detector/engines/regex/detect-text.mjs) | Arquivo de suporte da plataforma. |
+| [`.agents/skills/impeccable/scripts/detector/engines/static-html/css-cascade.mjs`](../.agents/skills/impeccable/scripts/detector/engines/static-html/css-cascade.mjs) | Arquivo de suporte da plataforma. |
+| [`.agents/skills/impeccable/scripts/detector/engines/static-html/detect-html.mjs`](../.agents/skills/impeccable/scripts/detector/engines/static-html/detect-html.mjs) | Arquivo de suporte da plataforma. |
+| [`.agents/skills/impeccable/scripts/detector/engines/visual/screenshot-contrast.mjs`](../.agents/skills/impeccable/scripts/detector/engines/visual/screenshot-contrast.mjs) | Arquivo de suporte da plataforma. |
+| [`.agents/skills/impeccable/scripts/detector/findings.mjs`](../.agents/skills/impeccable/scripts/detector/findings.mjs) | Arquivo de suporte da plataforma. |
+| [`.agents/skills/impeccable/scripts/detector/node/file-system.mjs`](../.agents/skills/impeccable/scripts/detector/node/file-system.mjs) | Arquivo de suporte da plataforma. |
+| [`.agents/skills/impeccable/scripts/detector/profile/profiler.mjs`](../.agents/skills/impeccable/scripts/detector/profile/profiler.mjs) | Arquivo de suporte da plataforma. |
+| [`.agents/skills/impeccable/scripts/detector/registry/antipatterns.mjs`](../.agents/skills/impeccable/scripts/detector/registry/antipatterns.mjs) | Arquivo de suporte da plataforma. |
+| [`.agents/skills/impeccable/scripts/detector/rules/checks.mjs`](../.agents/skills/impeccable/scripts/detector/rules/checks.mjs) | Arquivo de suporte da plataforma. |
+| [`.agents/skills/impeccable/scripts/detector/shared/color.mjs`](../.agents/skills/impeccable/scripts/detector/shared/color.mjs) | Arquivo de suporte da plataforma. |
+| [`.agents/skills/impeccable/scripts/detector/shared/constants.mjs`](../.agents/skills/impeccable/scripts/detector/shared/constants.mjs) | Arquivo de suporte da plataforma. |
+| [`.agents/skills/impeccable/scripts/detector/shared/fonts.mjs`](../.agents/skills/impeccable/scripts/detector/shared/fonts.mjs) | Arquivo de suporte da plataforma. |
+| [`.agents/skills/impeccable/scripts/detector/shared/inline-ignores.mjs`](../.agents/skills/impeccable/scripts/detector/shared/inline-ignores.mjs) | Arquivo de suporte da plataforma. |
+| [`.agents/skills/impeccable/scripts/detector/shared/page.mjs`](../.agents/skills/impeccable/scripts/detector/shared/page.mjs) | Arquivo de suporte da plataforma. |
+| [`.agents/skills/impeccable/scripts/doctor.mjs`](../.agents/skills/impeccable/scripts/doctor.mjs) | Arquivo de suporte da plataforma. |
+| [`.agents/skills/impeccable/scripts/embed-prompt.mjs`](../.agents/skills/impeccable/scripts/embed-prompt.mjs) | Arquivo de suporte da plataforma. |
+| [`.agents/skills/impeccable/scripts/generate-image.mjs`](../.agents/skills/impeccable/scripts/generate-image.mjs) | Arquivo de suporte da plataforma. |
+| [`.agents/skills/impeccable/scripts/hook-admin.mjs`](../.agents/skills/impeccable/scripts/hook-admin.mjs) | Arquivo de suporte da plataforma. |
+| [`.agents/skills/impeccable/scripts/hook-before-edit.mjs`](../.agents/skills/impeccable/scripts/hook-before-edit.mjs) | Arquivo de suporte da plataforma. |
+| [`.agents/skills/impeccable/scripts/hook-lib.mjs`](../.agents/skills/impeccable/scripts/hook-lib.mjs) | Arquivo de suporte da plataforma. |
+| [`.agents/skills/impeccable/scripts/hook.mjs`](../.agents/skills/impeccable/scripts/hook.mjs) | Arquivo de suporte da plataforma. |
+| [`.agents/skills/impeccable/scripts/lib/artifact-schema.mjs`](../.agents/skills/impeccable/scripts/lib/artifact-schema.mjs) | Arquivo de suporte da plataforma. |
+| [`.agents/skills/impeccable/scripts/lib/composition-catalog.mjs`](../.agents/skills/impeccable/scripts/lib/composition-catalog.mjs) | Arquivo de suporte da plataforma. |
+| [`.agents/skills/impeccable/scripts/lib/concept-catalog.mjs`](../.agents/skills/impeccable/scripts/lib/concept-catalog.mjs) | Arquivo de suporte da plataforma. |
+| [`.agents/skills/impeccable/scripts/lib/design-parser.mjs`](../.agents/skills/impeccable/scripts/lib/design-parser.mjs) | Arquivo de suporte da plataforma. |
+| [`.agents/skills/impeccable/scripts/lib/impeccable-config.mjs`](../.agents/skills/impeccable/scripts/lib/impeccable-config.mjs) | Arquivo de suporte da plataforma. |
+| [`.agents/skills/impeccable/scripts/lib/impeccable-paths.mjs`](../.agents/skills/impeccable/scripts/lib/impeccable-paths.mjs) | Arquivo de suporte da plataforma. |
+| [`.agents/skills/impeccable/scripts/lib/is-generated.mjs`](../.agents/skills/impeccable/scripts/lib/is-generated.mjs) | Arquivo de suporte da plataforma. |
+| [`.agents/skills/impeccable/scripts/lib/provider.mjs`](../.agents/skills/impeccable/scripts/lib/provider.mjs) | Arquivo de suporte da plataforma. |
+| [`.agents/skills/impeccable/scripts/lib/roll-selection.mjs`](../.agents/skills/impeccable/scripts/lib/roll-selection.mjs) | Arquivo de suporte da plataforma. |
+| [`.agents/skills/impeccable/scripts/lib/staleness-deep.mjs`](../.agents/skills/impeccable/scripts/lib/staleness-deep.mjs) | Arquivo de suporte da plataforma. |
+| [`.agents/skills/impeccable/scripts/lib/staleness-notice.mjs`](../.agents/skills/impeccable/scripts/lib/staleness-notice.mjs) | Arquivo de suporte da plataforma. |
+| [`.agents/skills/impeccable/scripts/lib/staleness.mjs`](../.agents/skills/impeccable/scripts/lib/staleness.mjs) | Arquivo de suporte da plataforma. |
+| [`.agents/skills/impeccable/scripts/lib/surface-briefs.mjs`](../.agents/skills/impeccable/scripts/lib/surface-briefs.mjs) | Arquivo de suporte da plataforma. |
+| [`.agents/skills/impeccable/scripts/lib/target-args.mjs`](../.agents/skills/impeccable/scripts/lib/target-args.mjs) | Arquivo de suporte da plataforma. |
+| [`.agents/skills/impeccable/scripts/lib/target-slug.mjs`](../.agents/skills/impeccable/scripts/lib/target-slug.mjs) | Arquivo de suporte da plataforma. |
+| [`.agents/skills/impeccable/scripts/lib/template-extensions.mjs`](../.agents/skills/impeccable/scripts/lib/template-extensions.mjs) | Arquivo de suporte da plataforma. |
+| [`.agents/skills/impeccable/scripts/live-accept.mjs`](../.agents/skills/impeccable/scripts/live-accept.mjs) | Arquivo de suporte da plataforma. |
+| [`.agents/skills/impeccable/scripts/live-browser-dom.js`](../.agents/skills/impeccable/scripts/live-browser-dom.js) | Comportamento JavaScript da interface ou automação. |
+| [`.agents/skills/impeccable/scripts/live-browser-session.js`](../.agents/skills/impeccable/scripts/live-browser-session.js) | Comportamento JavaScript da interface ou automação. |
+| [`.agents/skills/impeccable/scripts/live-browser.js`](../.agents/skills/impeccable/scripts/live-browser.js) | Comportamento JavaScript da interface ou automação. |
+| [`.agents/skills/impeccable/scripts/live-commit-manual-edits.mjs`](../.agents/skills/impeccable/scripts/live-commit-manual-edits.mjs) | Arquivo de suporte da plataforma. |
+| [`.agents/skills/impeccable/scripts/live-complete.mjs`](../.agents/skills/impeccable/scripts/live-complete.mjs) | Arquivo de suporte da plataforma. |
+| [`.agents/skills/impeccable/scripts/live-copy-edit-agent.mjs`](../.agents/skills/impeccable/scripts/live-copy-edit-agent.mjs) | Arquivo de suporte da plataforma. |
+| [`.agents/skills/impeccable/scripts/live-discard-manual-edits.mjs`](../.agents/skills/impeccable/scripts/live-discard-manual-edits.mjs) | Arquivo de suporte da plataforma. |
+| [`.agents/skills/impeccable/scripts/live-inject.mjs`](../.agents/skills/impeccable/scripts/live-inject.mjs) | Arquivo de suporte da plataforma. |
+| [`.agents/skills/impeccable/scripts/live-insert.mjs`](../.agents/skills/impeccable/scripts/live-insert.mjs) | Arquivo de suporte da plataforma. |
+| [`.agents/skills/impeccable/scripts/live-manual-edit-evidence.mjs`](../.agents/skills/impeccable/scripts/live-manual-edit-evidence.mjs) | Arquivo de suporte da plataforma. |
+| [`.agents/skills/impeccable/scripts/live-poll.mjs`](../.agents/skills/impeccable/scripts/live-poll.mjs) | Arquivo de suporte da plataforma. |
+| [`.agents/skills/impeccable/scripts/live-resume.mjs`](../.agents/skills/impeccable/scripts/live-resume.mjs) | Arquivo de suporte da plataforma. |
+| [`.agents/skills/impeccable/scripts/live-server.mjs`](../.agents/skills/impeccable/scripts/live-server.mjs) | Arquivo de suporte da plataforma. |
+| [`.agents/skills/impeccable/scripts/live-status.mjs`](../.agents/skills/impeccable/scripts/live-status.mjs) | Arquivo de suporte da plataforma. |
+| [`.agents/skills/impeccable/scripts/live-target.mjs`](../.agents/skills/impeccable/scripts/live-target.mjs) | Arquivo de suporte da plataforma. |
+| [`.agents/skills/impeccable/scripts/live-wrap.mjs`](../.agents/skills/impeccable/scripts/live-wrap.mjs) | Arquivo de suporte da plataforma. |
+| [`.agents/skills/impeccable/scripts/live.mjs`](../.agents/skills/impeccable/scripts/live.mjs) | Arquivo de suporte da plataforma. |
+| [`.agents/skills/impeccable/scripts/live/accept-css.mjs`](../.agents/skills/impeccable/scripts/live/accept-css.mjs) | Arquivo de suporte da plataforma. |
+| [`.agents/skills/impeccable/scripts/live/accept-verify.mjs`](../.agents/skills/impeccable/scripts/live/accept-verify.mjs) | Arquivo de suporte da plataforma. |
+| [`.agents/skills/impeccable/scripts/live/browser-script-parts.mjs`](../.agents/skills/impeccable/scripts/live/browser-script-parts.mjs) | Arquivo de suporte da plataforma. |
+| [`.agents/skills/impeccable/scripts/live/completion.mjs`](../.agents/skills/impeccable/scripts/live/completion.mjs) | Arquivo de suporte da plataforma. |
+| [`.agents/skills/impeccable/scripts/live/event-validation.mjs`](../.agents/skills/impeccable/scripts/live/event-validation.mjs) | Arquivo de suporte da plataforma. |
+| [`.agents/skills/impeccable/scripts/live/frameworks/astro.mjs`](../.agents/skills/impeccable/scripts/live/frameworks/astro.mjs) | Arquivo de suporte da plataforma. |
+| [`.agents/skills/impeccable/scripts/live/frameworks/detect-utils.mjs`](../.agents/skills/impeccable/scripts/live/frameworks/detect-utils.mjs) | Arquivo de suporte da plataforma. |
+| [`.agents/skills/impeccable/scripts/live/frameworks/index.mjs`](../.agents/skills/impeccable/scripts/live/frameworks/index.mjs) | Arquivo de suporte da plataforma. |
+| [`.agents/skills/impeccable/scripts/live/frameworks/journal.mjs`](../.agents/skills/impeccable/scripts/live/frameworks/journal.mjs) | Arquivo de suporte da plataforma. |
+| [`.agents/skills/impeccable/scripts/live/frameworks/nextjs.mjs`](../.agents/skills/impeccable/scripts/live/frameworks/nextjs.mjs) | Arquivo de suporte da plataforma. |
+| [`.agents/skills/impeccable/scripts/live/frameworks/nuxt.mjs`](../.agents/skills/impeccable/scripts/live/frameworks/nuxt.mjs) | Arquivo de suporte da plataforma. |
+| [`.agents/skills/impeccable/scripts/live/frameworks/script-src.mjs`](../.agents/skills/impeccable/scripts/live/frameworks/script-src.mjs) | Arquivo de suporte da plataforma. |
+| [`.agents/skills/impeccable/scripts/live/frameworks/static-html.mjs`](../.agents/skills/impeccable/scripts/live/frameworks/static-html.mjs) | Arquivo de suporte da plataforma. |
+| [`.agents/skills/impeccable/scripts/live/frameworks/sveltekit.mjs`](../.agents/skills/impeccable/scripts/live/frameworks/sveltekit.mjs) | Arquivo de suporte da plataforma. |
+| [`.agents/skills/impeccable/scripts/live/frameworks/tag-strategy.mjs`](../.agents/skills/impeccable/scripts/live/frameworks/tag-strategy.mjs) | Arquivo de suporte da plataforma. |
+| [`.agents/skills/impeccable/scripts/live/frameworks/tanstack-start.mjs`](../.agents/skills/impeccable/scripts/live/frameworks/tanstack-start.mjs) | Arquivo de suporte da plataforma. |
+| [`.agents/skills/impeccable/scripts/live/frameworks/vite-generic.mjs`](../.agents/skills/impeccable/scripts/live/frameworks/vite-generic.mjs) | Arquivo de suporte da plataforma. |
+| [`.agents/skills/impeccable/scripts/live/generation-preflight.mjs`](../.agents/skills/impeccable/scripts/live/generation-preflight.mjs) | Arquivo de suporte da plataforma. |
+| [`.agents/skills/impeccable/scripts/live/insert-ui.mjs`](../.agents/skills/impeccable/scripts/live/insert-ui.mjs) | Arquivo de suporte da plataforma. |
+| [`.agents/skills/impeccable/scripts/live/instructions.mjs`](../.agents/skills/impeccable/scripts/live/instructions.mjs) | Arquivo de suporte da plataforma. |
+| [`.agents/skills/impeccable/scripts/live/manual-apply.mjs`](../.agents/skills/impeccable/scripts/live/manual-apply.mjs) | Arquivo de suporte da plataforma. |
+| [`.agents/skills/impeccable/scripts/live/manual-edit-routes.mjs`](../.agents/skills/impeccable/scripts/live/manual-edit-routes.mjs) | Arquivo de suporte da plataforma. |
+| [`.agents/skills/impeccable/scripts/live/manual-edits-buffer.mjs`](../.agents/skills/impeccable/scripts/live/manual-edits-buffer.mjs) | Arquivo de suporte da plataforma. |
+| [`.agents/skills/impeccable/scripts/live/poll-lanes.mjs`](../.agents/skills/impeccable/scripts/live/poll-lanes.mjs) | Arquivo de suporte da plataforma. |
+| [`.agents/skills/impeccable/scripts/live/roots.mjs`](../.agents/skills/impeccable/scripts/live/roots.mjs) | Arquivo de suporte da plataforma. |
+| [`.agents/skills/impeccable/scripts/live/session-store.mjs`](../.agents/skills/impeccable/scripts/live/session-store.mjs) | Arquivo de suporte da plataforma. |
+| [`.agents/skills/impeccable/scripts/live/source-lock.mjs`](../.agents/skills/impeccable/scripts/live/source-lock.mjs) | Arquivo de suporte da plataforma. |
+| [`.agents/skills/impeccable/scripts/live/source-search.mjs`](../.agents/skills/impeccable/scripts/live/source-search.mjs) | Arquivo de suporte da plataforma. |
+| [`.agents/skills/impeccable/scripts/live/svelte-ast.mjs`](../.agents/skills/impeccable/scripts/live/svelte-ast.mjs) | Arquivo de suporte da plataforma. |
+| [`.agents/skills/impeccable/scripts/live/svelte-component.mjs`](../.agents/skills/impeccable/scripts/live/svelte-component.mjs) | Arquivo de suporte da plataforma. |
+| [`.agents/skills/impeccable/scripts/live/sveltekit-adapter.mjs`](../.agents/skills/impeccable/scripts/live/sveltekit-adapter.mjs) | Arquivo de suporte da plataforma. |
+| [`.agents/skills/impeccable/scripts/live/tanstack-adapter.mjs`](../.agents/skills/impeccable/scripts/live/tanstack-adapter.mjs) | Arquivo de suporte da plataforma. |
+| [`.agents/skills/impeccable/scripts/live/ui-core.mjs`](../.agents/skills/impeccable/scripts/live/ui-core.mjs) | Arquivo de suporte da plataforma. |
+| [`.agents/skills/impeccable/scripts/live/vocabulary.mjs`](../.agents/skills/impeccable/scripts/live/vocabulary.mjs) | Arquivo de suporte da plataforma. |
+| [`.agents/skills/impeccable/scripts/modern-screenshot.umd.js`](../.agents/skills/impeccable/scripts/modern-screenshot.umd.js) | Comportamento JavaScript da interface ou automação. |
+| [`.agents/skills/impeccable/scripts/palette.mjs`](../.agents/skills/impeccable/scripts/palette.mjs) | Arquivo de suporte da plataforma. |
+| [`.agents/skills/impeccable/scripts/pin.mjs`](../.agents/skills/impeccable/scripts/pin.mjs) | Arquivo de suporte da plataforma. |
+| [`.agents/skills/impeccable/scripts/serve-question.mjs`](../.agents/skills/impeccable/scripts/serve-question.mjs) | Arquivo de suporte da plataforma. |
+| [`.agents/skills/impeccable/scripts/surface-brief.mjs`](../.agents/skills/impeccable/scripts/surface-brief.mjs) | Arquivo de suporte da plataforma. |
+| [`.agents/skills/playwright-cli/SKILL.md`](../.agents/skills/playwright-cli/SKILL.md) | Documento técnico ou operacional. |
+| [`.agents/skills/playwright-cli/references/element-attributes.md`](../.agents/skills/playwright-cli/references/element-attributes.md) | Documento técnico ou operacional. |
+| [`.agents/skills/playwright-cli/references/playwright-tests.md`](../.agents/skills/playwright-cli/references/playwright-tests.md) | Documento técnico ou operacional. |
+| [`.agents/skills/playwright-cli/references/request-mocking.md`](../.agents/skills/playwright-cli/references/request-mocking.md) | Documento técnico ou operacional. |
+| [`.agents/skills/playwright-cli/references/running-code.md`](../.agents/skills/playwright-cli/references/running-code.md) | Documento técnico ou operacional. |
+| [`.agents/skills/playwright-cli/references/session-management.md`](../.agents/skills/playwright-cli/references/session-management.md) | Documento técnico ou operacional. |
+| [`.agents/skills/playwright-cli/references/storage-state.md`](../.agents/skills/playwright-cli/references/storage-state.md) | Documento técnico ou operacional. |
+| [`.agents/skills/playwright-cli/references/test-generation.md`](../.agents/skills/playwright-cli/references/test-generation.md) | Documento técnico ou operacional. |
+| [`.agents/skills/playwright-cli/references/tracing.md`](../.agents/skills/playwright-cli/references/tracing.md) | Documento técnico ou operacional. |
+| [`.agents/skills/playwright-cli/references/video-recording.md`](../.agents/skills/playwright-cli/references/video-recording.md) | Documento técnico ou operacional. |
+| [`.codex/hooks.json`](../.codex/hooks.json) | Configuração, inventário, evidência ou estado serializado em JSON. |
 | [`.github/workflows/README.md`](../.github/workflows/README.md) | Documentação deste diretório. |
 | [`.github/workflows/validate.yml`](../.github/workflows/validate.yml) | Configuração declarativa YAML. |
 | [`.gitignore`](../.gitignore) | Arquivo de suporte da plataforma. |
+| [`CMakeLists.txt`](../CMakeLists.txt) | Arquivo de suporte da plataforma. |
 | [`README.md`](../README.md) | Documentação deste diretório. |
 | [`SECURITY.md`](../SECURITY.md) | Documento técnico ou operacional. |
+| [`compat/forja-agent-system-fixture.patch`](../compat/forja-agent-system-fixture.patch) | Arquivo de suporte da plataforma. |
+| [`compat/mcp-gateway-download-resource.patch`](../compat/mcp-gateway-download-resource.patch) | Arquivo de suporte da plataforma. |
+| [`compat/mcp-gateway-upload-fallback.patch`](../compat/mcp-gateway-upload-fallback.patch) | Arquivo de suporte da plataforma. |
+| [`compat/portal-admin-observability.patch`](../compat/portal-admin-observability.patch) | Arquivo de suporte da plataforma. |
+| [`compat/workspace-broker-download-capability.patch`](../compat/workspace-broker-download-capability.patch) | Arquivo de suporte da plataforma. |
+| [`competencias.yaml`](../competencias.yaml) | Configuração declarativa YAML. |
 | [`components/README.md`](../components/README.md) | Documentação deste diretório. |
 | [`components/control-plane/README.md`](../components/control-plane/README.md) | Documentação deste diretório. |
 | [`components/control-plane/current-apps/README.md`](../components/control-plane/current-apps/README.md) | Documentação deste diretório. |
@@ -517,7 +687,7 @@ Este catálogo descreve **1157 arquivos versionados**. Ele é regenerado pelo sc
 | [`components/runtime/current-apps/production-canary-executor-current/README.md`](../components/runtime/current-apps/production-canary-executor-current/README.md) | Documentação deste diretório. |
 | [`components/runtime/current-apps/production-canary-executor-current/cloudif-production-canary-executor.py`](../components/runtime/current-apps/production-canary-executor-current/cloudif-production-canary-executor.py) | Implementa `db`, `auth`, `cur`, `inspect_image`, `ip`, `smoke` e outros componentes. |
 | [`components/runtime/current-apps/production-homologation-executor-current/README.md`](../components/runtime/current-apps/production-homologation-executor-current/README.md) | Documentação deste diretório. |
-| [`components/runtime/current-apps/production-homologation-executor-current/cloudif-production-homologation-executor.py`](../components/runtime/current-apps/production-homologation-executor-current/cloudif-production-homologation-executor.py) | Implementa `db`, `auth`, `current`, `image_proof`, `running`, `smoke` e outros componentes. |
+| [`components/runtime/current-apps/production-homologation-executor-current/cloudif-production-homologation-executor.py`](../components/runtime/current-apps/production-homologation-executor-current/cloudif-production-homologation-executor.py) | Implementa `canonical_json`, `db`, `auth`, `current`, `homologation_material`, `image_proof` e outros componentes. |
 | [`components/runtime/current-apps/production-public-executor-current/README.md`](../components/runtime/current-apps/production-public-executor-current/README.md) | Documentação deste diretório. |
 | [`components/runtime/current-apps/production-public-executor-current/cloudif-production-public-executor.py`](../components/runtime/current-apps/production-public-executor-current/cloudif-production-public-executor.py) | Implementa `conn`, `auth`, `current`, `run`, `inspect_image`, `netinfo` e outros componentes. |
 | [`components/runtime/current-apps/production-sealed-target-current/README.md`](../components/runtime/current-apps/production-sealed-target-current/README.md) | Documentação deste diretório. |
@@ -656,6 +826,10 @@ Este catálogo descreve **1157 arquivos versionados**. Ele é regenerado pelo sc
 | [`components/runtime/usr/local/sbin/cloudif-node-metrics.py`](../components/runtime/usr/local/sbin/cloudif-node-metrics.py) | Implementa `run`, `network_summary`, `docker_summary`, `metrics`, `H`. |
 | [`components/runtime/usr/local/sbin/cloudif-release-maintenance`](../components/runtime/usr/local/sbin/cloudif-release-maintenance) | Arquivo de suporte da plataforma. |
 | [`config/README.md`](../config/README.md) | Documentação deste diretório. |
+| [`config/admin-observability.json`](../config/admin-observability.json) | Configuração, inventário, evidência ou estado serializado em JSON. |
+| [`config/agent-update.json`](../config/agent-update.json) | Configuração, inventário, evidência ou estado serializado em JSON. |
+| [`config/build-worker-canary-fixture.json`](../config/build-worker-canary-fixture.json) | Configuração, inventário, evidência ou estado serializado em JSON. |
+| [`config/classic-artifact-ingress.json`](../config/classic-artifact-ingress.json) | Configuração, inventário, evidência ou estado serializado em JSON. |
 | [`config/control-plane/README.md`](../config/control-plane/README.md) | Documentação deste diretório. |
 | [`config/control-plane/academic-audit.env.example`](../config/control-plane/academic-audit.env.example) | Modelo de variáveis de ambiente; não deve conter segredos reais. |
 | [`config/control-plane/agent-registry.env.example`](../config/control-plane/agent-registry.env.example) | Modelo de variáveis de ambiente; não deve conter segredos reais. |
@@ -692,6 +866,15 @@ Este catálogo descreve **1157 arquivos versionados**. Ele é regenerado pelo sc
 | [`config/control-plane/supabase-release-agent.env.example`](../config/control-plane/supabase-release-agent.env.example) | Modelo de variáveis de ambiente; não deve conter segredos reais. |
 | [`config/control-plane/transaction-reconciler.env.example`](../config/control-plane/transaction-reconciler.env.example) | Modelo de variáveis de ambiente; não deve conter segredos reais. |
 | [`config/control-plane/workspace-broker.env.example`](../config/control-plane/workspace-broker.env.example) | Modelo de variáveis de ambiente; não deve conter segredos reais. |
+| [`config/faro-node-profile.json`](../config/faro-node-profile.json) | Configuração, inventário, evidência ou estado serializado em JSON. |
+| [`config/faro-node-reservation.json`](../config/faro-node-reservation.json) | Configuração, inventário, evidência ou estado serializado em JSON. |
+| [`config/faro-validation-01-discovery.json`](../config/faro-validation-01-discovery.json) | Configuração, inventário, evidência ou estado serializado em JSON. |
+| [`config/faro-validation-02-identity-network.json`](../config/faro-validation-02-identity-network.json) | Configuração, inventário, evidência ou estado serializado em JSON. |
+| [`config/faro-validation-03-pki-nats.json`](../config/faro-validation-03-pki-nats.json) | Configuração, inventário, evidência ou estado serializado em JSON. |
+| [`config/faro-validation-04-agent-heartbeat.json`](../config/faro-validation-04-agent-heartbeat.json) | Configuração, inventário, evidência ou estado serializado em JSON. |
+| [`config/faro-validation-05-reconciliation-resilience.json`](../config/faro-validation-05-reconciliation-resilience.json) | Configuração, inventário, evidência ou estado serializado em JSON. |
+| [`config/faro-validation-06-acceptance.json`](../config/faro-validation-06-acceptance.json) | Configuração, inventário, evidência ou estado serializado em JSON. |
+| [`config/nginx/agent-updates.conf`](../config/nginx/agent-updates.conf) | Configuração de serviço, proxy ou aplicação. |
 | [`config/portal-quality-baseline.json`](../config/portal-quality-baseline.json) | Configuração, inventário, evidência ou estado serializado em JSON. |
 | [`config/proxy/README.md`](../config/proxy/README.md) | Documentação deste diretório. |
 | [`config/proxy/access-push.env.example`](../config/proxy/access-push.env.example) | Modelo de variáveis de ambiente; não deve conter segredos reais. |
@@ -709,6 +892,81 @@ Este catálogo descreve **1157 arquivos versionados**. Ele é regenerado pelo sc
 | [`config/runtime/production-canary.env.example`](../config/runtime/production-canary.env.example) | Modelo de variáveis de ambiente; não deve conter segredos reais. |
 | [`config/runtime/production-homologation-executor.env.example`](../config/runtime/production-homologation-executor.env.example) | Modelo de variáveis de ambiente; não deve conter segredos reais. |
 | [`config/runtime/production-public.env.example`](../config/runtime/production-public.env.example) | Modelo de variáveis de ambiente; não deve conter segredos reais. |
+| [`config/secure-distribution-v1.json`](../config/secure-distribution-v1.json) | Configuração, inventário, evidência ou estado serializado em JSON. |
+| [`config/toolchain-catalog-v2.json`](../config/toolchain-catalog-v2.json) | Configuração, inventário, evidência ou estado serializado em JSON. |
+| [`config/webdev-workspace.json`](../config/webdev-workspace.json) | Configuração, inventário, evidência ou estado serializado em JSON. |
+| [`contratos/admin-observability.schema.json`](../contratos/admin-observability.schema.json) | Esquema ou contrato de dados em JSON. |
+| [`contratos/agent-update.schema.json`](../contratos/agent-update.schema.json) | Esquema ou contrato de dados em JSON. |
+| [`contratos/artifact-executor.schema.json`](../contratos/artifact-executor.schema.json) | Esquema ou contrato de dados em JSON. |
+| [`contratos/auth-session.schema.json`](../contratos/auth-session.schema.json) | Esquema ou contrato de dados em JSON. |
+| [`contratos/build-broker.schema.json`](../contratos/build-broker.schema.json) | Esquema ou contrato de dados em JSON. |
+| [`contratos/build-canary-fixture.schema.json`](../contratos/build-canary-fixture.schema.json) | Esquema ou contrato de dados em JSON. |
+| [`contratos/build-worker.schema.json`](../contratos/build-worker.schema.json) | Esquema ou contrato de dados em JSON. |
+| [`contratos/classic-artifact-ingress.schema.json`](../contratos/classic-artifact-ingress.schema.json) | Esquema ou contrato de dados em JSON. |
+| [`contratos/event.schema.json`](../contratos/event.schema.json) | Esquema ou contrato de dados em JSON. |
+| [`contratos/faro-node-preparation.schema.json`](../contratos/faro-node-preparation.schema.json) | Esquema ou contrato de dados em JSON. |
+| [`contratos/faro-validation.schema.json`](../contratos/faro-validation.schema.json) | Esquema ou contrato de dados em JSON. |
+| [`contratos/file-transfer.schema.json`](../contratos/file-transfer.schema.json) | Esquema ou contrato de dados em JSON. |
+| [`contratos/job.schema.json`](../contratos/job.schema.json) | Esquema ou contrato de dados em JSON. |
+| [`contratos/mcp-download.schema.json`](../contratos/mcp-download.schema.json) | Esquema ou contrato de dados em JSON. |
+| [`contratos/mcp-upload.schema.json`](../contratos/mcp-upload.schema.json) | Esquema ou contrato de dados em JSON. |
+| [`contratos/nats-security.schema.json`](../contratos/nats-security.schema.json) | Esquema ou contrato de dados em JSON. |
+| [`contratos/node.schema.json`](../contratos/node.schema.json) | Esquema ou contrato de dados em JSON. |
+| [`contratos/npm-publisher.schema.json`](../contratos/npm-publisher.schema.json) | Esquema ou contrato de dados em JSON. |
+| [`contratos/reconciliation.schema.json`](../contratos/reconciliation.schema.json) | Esquema ou contrato de dados em JSON. |
+| [`contratos/runtime-executor.schema.json`](../contratos/runtime-executor.schema.json) | Esquema ou contrato de dados em JSON. |
+| [`contratos/secure-distribution.schema.json`](../contratos/secure-distribution.schema.json) | Esquema ou contrato de dados em JSON. |
+| [`contratos/telemetry.schema.json`](../contratos/telemetry.schema.json) | Esquema ou contrato de dados em JSON. |
+| [`contratos/toolchain-catalog.schema.json`](../contratos/toolchain-catalog.schema.json) | Esquema ou contrato de dados em JSON. |
+| [`contratos/webdev-workspace.schema.json`](../contratos/webdev-workspace.schema.json) | Esquema ou contrato de dados em JSON. |
+| [`deploy/agent_updater.sh`](../deploy/agent_updater.sh) | Automação Shell operacional da plataforma. |
+| [`deploy/apply_faro_nats_firewall.sh`](../deploy/apply_faro_nats_firewall.sh) | Automação Shell operacional da plataforma. |
+| [`deploy/apply_mcp_download_capability.sh`](../deploy/apply_mcp_download_capability.sh) | Automação Shell operacional da plataforma. |
+| [`deploy/apply_mcp_gateway_upload_fallback.sh`](../deploy/apply_mcp_gateway_upload_fallback.sh) | Automação Shell operacional da plataforma. |
+| [`deploy/apply_nats_source_allowlist.sh`](../deploy/apply_nats_source_allowlist.sh) | Automação Shell operacional da plataforma. |
+| [`deploy/apply_portal_admin_observability.sh`](../deploy/apply_portal_admin_observability.sh) | Automação Shell operacional da plataforma. |
+| [`deploy/build_faro_bootstrap_bundle.sh`](../deploy/build_faro_bootstrap_bundle.sh) | Automação Shell operacional da plataforma. |
+| [`deploy/compose.webdev.yaml`](../deploy/compose.webdev.yaml) | Definição declarativa de serviços Docker Compose. |
+| [`deploy/compose.yaml`](../deploy/compose.yaml) | Definição declarativa de serviços Docker Compose. |
+| [`deploy/install_agent_update_route.sh`](../deploy/install_agent_update_route.sh) | Automação Shell operacional da plataforma. |
+| [`deploy/install_artifact_download_route.sh`](../deploy/install_artifact_download_route.sh) | Automação Shell operacional da plataforma. |
+| [`deploy/install_classic_artifact_ingress.sh`](../deploy/install_classic_artifact_ingress.sh) | Automação Shell operacional da plataforma. |
+| [`deploy/install_secure_distribution_route.sh`](../deploy/install_secure_distribution_route.sh) | Automação Shell operacional da plataforma. |
+| [`deploy/install_standard_monitoring.sh`](../deploy/install_standard_monitoring.sh) | Automação Shell operacional da plataforma. |
+| [`deploy/install_webdev_route.sh`](../deploy/install_webdev_route.sh) | Automação Shell operacional da plataforma. |
+| [`deploy/install_webdev_workspace.sh`](../deploy/install_webdev_workspace.sh) | Automação Shell operacional da plataforma. |
+| [`deploy/nats.conf`](../deploy/nats.conf) | Configuração de serviço, proxy ou aplicação. |
+| [`deploy/prepare_faro_control_plane.sh`](../deploy/prepare_faro_control_plane.sh) | Automação Shell operacional da plataforma. |
+| [`deploy/provision_build_worker_canary_fixture.sh`](../deploy/provision_build_worker_canary_fixture.sh) | Automação Shell operacional da plataforma. |
+| [`deploy/publish_agent_update.sh`](../deploy/publish_agent_update.sh) | Automação Shell operacional da plataforma. |
+| [`deploy/run_build_worker_canary.sh`](../deploy/run_build_worker_canary.sh) | Automação Shell operacional da plataforma. |
+| [`deploy/sync_agent_skills.sh`](../deploy/sync_agent_skills.sh) | Automação Shell operacional da plataforma. |
+| [`deploy/sync_nats_server_cert.sh`](../deploy/sync_nats_server_cert.sh) | Automação Shell operacional da plataforma. |
+| [`deploy/systemd/cloudiff-v2-admin-observability.service`](../deploy/systemd/cloudiff-v2-admin-observability.service) | Unidade systemd que inicia e protege um serviço CloudIFF. |
+| [`deploy/systemd/cloudiff-v2-agent-update-repository.service`](../deploy/systemd/cloudiff-v2-agent-update-repository.service) | Unidade systemd que inicia e protege um serviço CloudIFF. |
+| [`deploy/systemd/cloudiff-v2-agent-updater.service`](../deploy/systemd/cloudiff-v2-agent-updater.service) | Unidade systemd que inicia e protege um serviço CloudIFF. |
+| [`deploy/systemd/cloudiff-v2-agent-updater.timer`](../deploy/systemd/cloudiff-v2-agent-updater.timer) | Timer systemd que agenda a unidade correspondente. |
+| [`deploy/systemd/cloudiff-v2-agent.service`](../deploy/systemd/cloudiff-v2-agent.service) | Unidade systemd que inicia e protege um serviço CloudIFF. |
+| [`deploy/systemd/cloudiff-v2-artifact-classic-ingress.service`](../deploy/systemd/cloudiff-v2-artifact-classic-ingress.service) | Unidade systemd que inicia e protege um serviço CloudIFF. |
+| [`deploy/systemd/cloudiff-v2-artifact-classic-ingress.socket`](../deploy/systemd/cloudiff-v2-artifact-classic-ingress.socket) | Arquivo de suporte da plataforma. |
+| [`deploy/systemd/cloudiff-v2-artifact-executor-shadow.service`](../deploy/systemd/cloudiff-v2-artifact-executor-shadow.service) | Unidade systemd que inicia e protege um serviço CloudIFF. |
+| [`deploy/systemd/cloudiff-v2-build-broker-shadow.service`](../deploy/systemd/cloudiff-v2-build-broker-shadow.service) | Unidade systemd que inicia e protege um serviço CloudIFF. |
+| [`deploy/systemd/cloudiff-v2-build-worker-canary.service`](../deploy/systemd/cloudiff-v2-build-worker-canary.service) | Unidade systemd que inicia e protege um serviço CloudIFF. |
+| [`deploy/systemd/cloudiff-v2-cert-sync.service`](../deploy/systemd/cloudiff-v2-cert-sync.service) | Unidade systemd que inicia e protege um serviço CloudIFF. |
+| [`deploy/systemd/cloudiff-v2-cert-sync.timer`](../deploy/systemd/cloudiff-v2-cert-sync.timer) | Timer systemd que agenda a unidade correspondente. |
+| [`deploy/systemd/cloudiff-v2-control.service`](../deploy/systemd/cloudiff-v2-control.service) | Unidade systemd que inicia e protege um serviço CloudIFF. |
+| [`deploy/systemd/cloudiff-v2-faro-nats-firewall.service`](../deploy/systemd/cloudiff-v2-faro-nats-firewall.service) | Unidade systemd que inicia e protege um serviço CloudIFF. |
+| [`deploy/systemd/cloudiff-v2-mcp-upload-shadow.service`](../deploy/systemd/cloudiff-v2-mcp-upload-shadow.service) | Unidade systemd que inicia e protege um serviço CloudIFF. |
+| [`deploy/systemd/cloudiff-v2-nats-source-allowlist.service`](../deploy/systemd/cloudiff-v2-nats-source-allowlist.service) | Unidade systemd que inicia e protege um serviço CloudIFF. |
+| [`deploy/systemd/cloudiff-v2-nats-source-allowlist.socket`](../deploy/systemd/cloudiff-v2-nats-source-allowlist.socket) | Arquivo de suporte da plataforma. |
+| [`deploy/systemd/cloudiff-v2-npm-publisher-canary.service`](../deploy/systemd/cloudiff-v2-npm-publisher-canary.service) | Unidade systemd que inicia e protege um serviço CloudIFF. |
+| [`deploy/systemd/cloudiff-v2-npm-publisher-live.service`](../deploy/systemd/cloudiff-v2-npm-publisher-live.service) | Unidade systemd que inicia e protege um serviço CloudIFF. |
+| [`deploy/systemd/cloudiff-v2-npm-publisher.service`](../deploy/systemd/cloudiff-v2-npm-publisher.service) | Unidade systemd que inicia e protege um serviço CloudIFF. |
+| [`deploy/systemd/cloudiff-v2-runtime-executor-canary.service`](../deploy/systemd/cloudiff-v2-runtime-executor-canary.service) | Unidade systemd que inicia e protege um serviço CloudIFF. |
+| [`deploy/systemd/cloudiff-v2-runtime-executor-shadow.service`](../deploy/systemd/cloudiff-v2-runtime-executor-shadow.service) | Unidade systemd que inicia e protege um serviço CloudIFF. |
+| [`deploy/systemd/cloudiff-v2-secure-distribution.service`](../deploy/systemd/cloudiff-v2-secure-distribution.service) | Unidade systemd que inicia e protege um serviço CloudIFF. |
+| [`deploy/systemd/cloudiff-v2-worker.service`](../deploy/systemd/cloudiff-v2-worker.service) | Unidade systemd que inicia e protege um serviço CloudIFF. |
+| [`deploy/systemd/cloudiff-webdev.service`](../deploy/systemd/cloudiff-webdev.service) | Unidade systemd que inicia e protege um serviço CloudIFF. |
 | [`docs/ARCHITECTURE.md`](../docs/ARCHITECTURE.md) | Documento técnico ou operacional. |
 | [`docs/CATALOGO-DE-AGENTES.md`](../docs/CATALOGO-DE-AGENTES.md) | Documento técnico ou operacional. |
 | [`docs/CATALOGO-DE-ROTAS.md`](../docs/CATALOGO-DE-ROTAS.md) | Documento técnico ou operacional. |
@@ -742,6 +1000,7 @@ Este catálogo descreve **1157 arquivos versionados**. Ele é regenerado pelo sc
 | [`docs/manual-tecnico/11-RUNTIME-UNIFICADO.md`](../docs/manual-tecnico/11-RUNTIME-UNIFICADO.md) | Documento técnico ou operacional. |
 | [`docs/manual-tecnico/12-ARQUITETURA-OPERACIONAL-ATUAL.md`](../docs/manual-tecnico/12-ARQUITETURA-OPERACIONAL-ATUAL.md) | Documento técnico ou operacional. |
 | [`docs/manual-tecnico/13-ACESSO-EXTERNO.md`](../docs/manual-tecnico/13-ACESSO-EXTERNO.md) | Documento técnico ou operacional. |
+| [`docs/manual-tecnico/14-AUTORIZACAO-MCP-POR-GRUPOS.md`](../docs/manual-tecnico/14-AUTORIZACAO-MCP-POR-GRUPOS.md) | Documento técnico ou operacional. |
 | [`docs/manual-tecnico/README.md`](../docs/manual-tecnico/README.md) | Documentação deste diretório. |
 | [`docs/portal-v2/EXECUTION-CHECKLIST.md`](../docs/portal-v2/EXECUTION-CHECKLIST.md) | Documento técnico ou operacional. |
 | [`docs/portal-v2/GUIA-DE-MIGRACAO.md`](../docs/portal-v2/GUIA-DE-MIGRACAO.md) | Documento técnico ou operacional. |
@@ -750,6 +1009,32 @@ Este catálogo descreve **1157 arquivos versionados**. Ele é regenerado pelo sc
 | [`docs/portal-v2/REAL-PAGE-PROOF.json`](../docs/portal-v2/REAL-PAGE-PROOF.json) | Configuração, inventário, evidência ou estado serializado em JSON. |
 | [`docs/portal-v2/portal-v2-prototipo.html`](../docs/portal-v2/portal-v2-prototipo.html) | Interface, protótipo ou evidência HTML. |
 | [`docs/portal-v2/prototipo.html`](../docs/portal-v2/prototipo.html) | Interface, protótipo ou evidência HTML. |
+| [`docs/reconciliation/faro-r14-v42.json`](../docs/reconciliation/faro-r14-v42.json) | Configuração, inventário, evidência ou estado serializado em JSON. |
+| [`docs/reconciliation/normalization-plan.json`](../docs/reconciliation/normalization-plan.json) | Configuração, inventário, evidência ou estado serializado em JSON. |
+| [`docs/reconciliation/skill-closure-v40.json`](../docs/reconciliation/skill-closure-v40.json) | Configuração, inventário, evidência ou estado serializado em JSON. |
+| [`docs/reconciliation/v1-1320-audit.json`](../docs/reconciliation/v1-1320-audit.json) | Configuração, inventário, evidência ou estado serializado em JSON. |
+| [`docs/reconciliation/v1-v2-delta.json`](../docs/reconciliation/v1-v2-delta.json) | Configuração, inventário, evidência ou estado serializado em JSON. |
+| [`estado.md`](../estado.md) | Documento técnico ou operacional. |
+| [`fixtures/build-worker-canary/compose.yml`](../fixtures/build-worker-canary/compose.yml) | Definição declarativa de serviços Docker Compose. |
+| [`fixtures/build-worker-canary/site/index.html`](../fixtures/build-worker-canary/site/index.html) | Interface, protótipo ou evidência HTML. |
+| [`include/cloudiff/admin_observability.hpp`](../include/cloudiff/admin_observability.hpp) | Arquivo de suporte da plataforma. |
+| [`include/cloudiff/artifact_engine.hpp`](../include/cloudiff/artifact_engine.hpp) | Arquivo de suporte da plataforma. |
+| [`include/cloudiff/build_broker.hpp`](../include/cloudiff/build_broker.hpp) | Arquivo de suporte da plataforma. |
+| [`include/cloudiff/classic_build_worker.hpp`](../include/cloudiff/classic_build_worker.hpp) | Arquivo de suporte da plataforma. |
+| [`include/cloudiff/heartbeat.hpp`](../include/cloudiff/heartbeat.hpp) | Arquivo de suporte da plataforma. |
+| [`include/cloudiff/job_engine.hpp`](../include/cloudiff/job_engine.hpp) | Arquivo de suporte da plataforma. |
+| [`include/cloudiff/job_state.hpp`](../include/cloudiff/job_state.hpp) | Arquivo de suporte da plataforma. |
+| [`include/cloudiff/mcp_upload.hpp`](../include/cloudiff/mcp_upload.hpp) | Arquivo de suporte da plataforma. |
+| [`include/cloudiff/nats_client.hpp`](../include/cloudiff/nats_client.hpp) | Arquivo de suporte da plataforma. |
+| [`include/cloudiff/node_identity.hpp`](../include/cloudiff/node_identity.hpp) | Arquivo de suporte da plataforma. |
+| [`include/cloudiff/npm_publisher_provider.hpp`](../include/cloudiff/npm_publisher_provider.hpp) | Arquivo de suporte da plataforma. |
+| [`include/cloudiff/postgres_client.hpp`](../include/cloudiff/postgres_client.hpp) | Arquivo de suporte da plataforma. |
+| [`include/cloudiff/reconciliation.hpp`](../include/cloudiff/reconciliation.hpp) | Arquivo de suporte da plataforma. |
+| [`include/cloudiff/runtime_executor.hpp`](../include/cloudiff/runtime_executor.hpp) | Arquivo de suporte da plataforma. |
+| [`include/cloudiff/secure_distribution.hpp`](../include/cloudiff/secure_distribution.hpp) | Arquivo de suporte da plataforma. |
+| [`include/cloudiff/telemetry.hpp`](../include/cloudiff/telemetry.hpp) | Arquivo de suporte da plataforma. |
+| [`lexico.yaml`](../lexico.yaml) | Configuração declarativa YAML. |
+| [`manifesto.yaml`](../manifesto.yaml) | Configuração declarativa YAML. |
 | [`portal/FROZEN_SURFACES.md`](../portal/FROZEN_SURFACES.md) | Documento técnico ou operacional. |
 | [`portal/README.md`](../portal/README.md) | Documentação deste diretório. |
 | [`portal/__init__.py`](../portal/__init__.py) | CloudIFF Portal v2 foundation; legacy remains the production fallback. |
@@ -900,6 +1185,7 @@ Este catálogo descreve **1157 arquivos versionados**. Ele é regenerado pelo sc
 | [`portal/tests/test_portal_launcher_base_compatibility.py`](../portal/tests/test_portal_launcher_base_compatibility.py) | Implementa `PortalLauncherBaseCompatibilityTests`. |
 | [`portal/tests/test_portal_no_legacy_visual_fallback.py`](../portal/tests/test_portal_no_legacy_visual_fallback.py) | Implementa `PortalNoLegacyVisualFallbackTests`. |
 | [`portal/tests/test_portal_sqlite_wal_resilience.py`](../portal/tests/test_portal_sqlite_wal_resilience.py) | Implementa `load_delete_module`, `PortalSQLiteWalResilienceTests`. |
+| [`portal/tests/test_production_homologation_provenance.py`](../portal/tests/test_production_homologation_provenance.py) | Implementa `load`, `HomologationProvenanceGateTests`. |
 | [`portal/tests/test_project_acl_visual_layout.py`](../portal/tests/test_project_acl_visual_layout.py) | Implementa `ProjectAclVisualLayoutTests`. |
 | [`portal/tests/test_project_backup_download_public_route.py`](../portal/tests/test_project_backup_download_public_route.py) | Implementa `ProjectBackupDownloadPublicRouteTests`. |
 | [`portal/tests/test_project_capabilities_catalog_parser.py`](../portal/tests/test_project_capabilities_catalog_parser.py) | Implementa `ProjectCapabilitiesCatalogParserTests`. |
@@ -1016,6 +1302,32 @@ Este catálogo descreve **1157 arquivos versionados**. Ele é regenerado pelo sc
 | [`scripts/test.sh`](../scripts/test.sh) | Automação Shell operacional da plataforma. |
 | [`scripts/validate-repository.py`](../scripts/validate-repository.py) | Offline integrity and secret validation for the CloudIFF source repository. |
 | [`scripts/validate.sh`](../scripts/validate.sh) | Automação Shell operacional da plataforma. |
+| [`skills/cloudiff-authentik-oidc/SKILL.md`](../skills/cloudiff-authentik-oidc/SKILL.md) | Documento técnico ou operacional. |
+| [`skills/cloudiff-safe-release/SKILL.md`](../skills/cloudiff-safe-release/SKILL.md) | Documento técnico ou operacional. |
+| [`skills/cloudiff/SKILL.md`](../skills/cloudiff/SKILL.md) | Documento técnico ou operacional. |
+| [`sql/001_bootstrap.sql`](../sql/001_bootstrap.sql) | DDL, migração ou consulta SQL. |
+| [`sql/002_job_engine.sql`](../sql/002_job_engine.sql) | DDL, migração ou consulta SQL. |
+| [`sql/003_job_kind_filter.sql`](../sql/003_job_kind_filter.sql) | DDL, migração ou consulta SQL. |
+| [`src/agent/admin_observability.cpp`](../src/agent/admin_observability.cpp) | Arquivo de suporte da plataforma. |
+| [`src/agent/artifact_engine.cpp`](../src/agent/artifact_engine.cpp) | Arquivo de suporte da plataforma. |
+| [`src/agent/main.cpp`](../src/agent/main.cpp) | Arquivo de suporte da plataforma. |
+| [`src/agent/mcp_upload.cpp`](../src/agent/mcp_upload.cpp) | Arquivo de suporte da plataforma. |
+| [`src/agent/npm_publisher_provider.cpp`](../src/agent/npm_publisher_provider.cpp) | Arquivo de suporte da plataforma. |
+| [`src/agent/runtime_executor.cpp`](../src/agent/runtime_executor.cpp) | Arquivo de suporte da plataforma. |
+| [`src/agent/secure_distribution.cpp`](../src/agent/secure_distribution.cpp) | Arquivo de suporte da plataforma. |
+| [`src/common/heartbeat.cpp`](../src/common/heartbeat.cpp) | Arquivo de suporte da plataforma. |
+| [`src/common/job_engine.cpp`](../src/common/job_engine.cpp) | Arquivo de suporte da plataforma. |
+| [`src/common/job_state.cpp`](../src/common/job_state.cpp) | Arquivo de suporte da plataforma. |
+| [`src/common/nats_client.cpp`](../src/common/nats_client.cpp) | Arquivo de suporte da plataforma. |
+| [`src/common/node_identity.cpp`](../src/common/node_identity.cpp) | Arquivo de suporte da plataforma. |
+| [`src/common/postgres_client.cpp`](../src/common/postgres_client.cpp) | Arquivo de suporte da plataforma. |
+| [`src/common/reconciliation.cpp`](../src/common/reconciliation.cpp) | Arquivo de suporte da plataforma. |
+| [`src/common/telemetry.cpp`](../src/common/telemetry.cpp) | Arquivo de suporte da plataforma. |
+| [`src/control/build_broker.cpp`](../src/control/build_broker.cpp) | Arquivo de suporte da plataforma. |
+| [`src/control/main.cpp`](../src/control/main.cpp) | Arquivo de suporte da plataforma. |
+| [`src/reconcile/main.cpp`](../src/reconcile/main.cpp) | Arquivo de suporte da plataforma. |
+| [`src/worker/classic_build_worker.cpp`](../src/worker/classic_build_worker.cpp) | Arquivo de suporte da plataforma. |
+| [`src/worker/main.cpp`](../src/worker/main.cpp) | Arquivo de suporte da plataforma. |
 | [`tenant-templates/README.md`](../tenant-templates/README.md) | Documentação deste diretório. |
 | [`tenant-templates/srv/README.md`](../tenant-templates/srv/README.md) | Documentação deste diretório. |
 | [`tenant-templates/srv/cloudif/README.md`](../tenant-templates/srv/cloudif/README.md) | Documentação deste diretório. |
@@ -1161,3 +1473,42 @@ Este catálogo descreve **1157 arquivos versionados**. Ele é regenerado pelo sc
 | [`tenant-templates/srv/cloudif/tenants/iff1860746/utils/rotate-new-api-keys.sh`](../tenant-templates/srv/cloudif/tenants/iff1860746/utils/rotate-new-api-keys.sh) | Automação Shell operacional da plataforma. |
 | [`tenant-templates/srv/cloudif/tenants/iff1860746/utils/upgrade-pg17.sh`](../tenant-templates/srv/cloudif/tenants/iff1860746/utils/upgrade-pg17.sh) | Automação Shell operacional da plataforma. |
 | [`tenant-templates/srv/cloudif/tenants/iff1860746/versions.md`](../tenant-templates/srv/cloudif/tenants/iff1860746/versions.md) | Documento técnico ou operacional. |
+| [`tests/test_admin_observability.cpp`](../tests/test_admin_observability.cpp) | Artefato de teste ou evidência de validação. |
+| [`tests/test_agent_skills_sync.py`](../tests/test_agent_skills_sync.py) | Módulo Python da plataforma. |
+| [`tests/test_agent_update.py`](../tests/test_agent_update.py) | Módulo Python da plataforma. |
+| [`tests/test_agent_update_route.py`](../tests/test_agent_update_route.py) | Módulo Python da plataforma. |
+| [`tests/test_artifact_engine.cpp`](../tests/test_artifact_engine.cpp) | Artefato de teste ou evidência de validação. |
+| [`tests/test_build_broker.cpp`](../tests/test_build_broker.cpp) | Artefato de teste ou evidência de validação. |
+| [`tests/test_classic_artifact_ingress.py`](../tests/test_classic_artifact_ingress.py) | Implementa `main`. |
+| [`tests/test_classic_build_worker.cpp`](../tests/test_classic_build_worker.cpp) | Artefato de teste ou evidência de validação. |
+| [`tests/test_cloudiff_project_skill.py`](../tests/test_cloudiff_project_skill.py) | Módulo Python da plataforma. |
+| [`tests/test_faro_nats_firewall.py`](../tests/test_faro_nats_firewall.py) | Módulo Python da plataforma. |
+| [`tests/test_faro_node_preparation.py`](../tests/test_faro_node_preparation.py) | Módulo Python da plataforma. |
+| [`tests/test_faro_profile.py`](../tests/test_faro_profile.py) | Módulo Python da plataforma. |
+| [`tests/test_faro_validation_model.py`](../tests/test_faro_validation_model.py) | Módulo Python da plataforma. |
+| [`tests/test_forja_agent_system_fixture.py`](../tests/test_forja_agent_system_fixture.py) | Implementa `sha256`, `source_of`, `main`. |
+| [`tests/test_heartbeat.cpp`](../tests/test_heartbeat.cpp) | Artefato de teste ou evidência de validação. |
+| [`tests/test_job_engine.cpp`](../tests/test_job_engine.cpp) | Artefato de teste ou evidência de validação. |
+| [`tests/test_job_engine.sql`](../tests/test_job_engine.sql) | DDL, migração ou consulta SQL. |
+| [`tests/test_job_state.cpp`](../tests/test_job_state.cpp) | Artefato de teste ou evidência de validação. |
+| [`tests/test_mcp_download_resource.py`](../tests/test_mcp_download_resource.py) | Implementa `sha`, `main`. |
+| [`tests/test_mcp_gateway_upload_fallback.py`](../tests/test_mcp_gateway_upload_fallback.py) | Implementa `sha`, `main`. |
+| [`tests/test_mcp_upload.cpp`](../tests/test_mcp_upload.cpp) | Artefato de teste ou evidência de validação. |
+| [`tests/test_nats_client.cpp`](../tests/test_nats_client.cpp) | Artefato de teste ou evidência de validação. |
+| [`tests/test_nats_mtls.cpp`](../tests/test_nats_mtls.cpp) | Artefato de teste ou evidência de validação. |
+| [`tests/test_node_identity.cpp`](../tests/test_node_identity.cpp) | Artefato de teste ou evidência de validação. |
+| [`tests/test_npm_publisher_provider.cpp`](../tests/test_npm_publisher_provider.cpp) | Artefato de teste ou evidência de validação. |
+| [`tests/test_observed_state.sql`](../tests/test_observed_state.sql) | DDL, migração ou consulta SQL. |
+| [`tests/test_portal_admin_observability.py`](../tests/test_portal_admin_observability.py) | Módulo Python da plataforma. |
+| [`tests/test_postgres_client.cpp`](../tests/test_postgres_client.cpp) | Artefato de teste ou evidência de validação. |
+| [`tests/test_reconciliation.cpp`](../tests/test_reconciliation.cpp) | Artefato de teste ou evidência de validação. |
+| [`tests/test_runtime_executor.cpp`](../tests/test_runtime_executor.cpp) | Artefato de teste ou evidência de validação. |
+| [`tests/test_schema.sql`](../tests/test_schema.sql) | DDL, migração ou consulta SQL. |
+| [`tests/test_secure_distribution.cpp`](../tests/test_secure_distribution.cpp) | Artefato de teste ou evidência de validação. |
+| [`tests/test_telemetry.cpp`](../tests/test_telemetry.cpp) | Artefato de teste ou evidência de validação. |
+| [`tests/test_v1_namespace_audit.py`](../tests/test_v1_namespace_audit.py) | Módulo Python da plataforma. |
+| [`tests/test_webdev_route.py`](../tests/test_webdev_route.py) | Módulo Python da plataforma. |
+| [`tests/test_webdev_workspace.py`](../tests/test_webdev_workspace.py) | Módulo Python da plataforma. |
+| [`tests/test_workspace_download_capability.py`](../tests/test_workspace_download_capability.py) | Implementa `sha`, `load_helper`, `main`. |
+| [`tools/derive_diagrams.py`](../tools/derive_diagrams.py) | Módulo Python da plataforma. |
+| [`tools/verify_namespace.py`](../tools/verify_namespace.py) | Módulo Python da plataforma. |

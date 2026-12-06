@@ -1,6 +1,6 @@
 {
-  "files": 1157,
-  "directories": 180,
+  "files": 1508,
+  "directories": 231,
   "generator": "scripts/generate-directory-readmes.py",
   "manual": "docs/manual-tecnico/README.md"
 }
