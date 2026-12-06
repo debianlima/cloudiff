@@ -1,6 +1,6 @@
 # Catálogo de serviços systemd
 
-Catálogo derivado de **179 unidades e timers** versionados.
+Catálogo derivado de **181 unidades e timers** versionados.
 
 | Arquivo | Nó | Tipo | Descrição | Execução | Agenda |
 |---|---|---|---|---|---|
@@ -69,8 +69,10 @@ Catálogo derivado de **179 unidades e timers** versionados.
 | [`components/control-plane/etc/systemd/system/cloudif-notification-evaluator.service`](../components/control-plane/etc/systemd/system/cloudif-notification-evaluator.service) | control-plane | service | Evaluate CloudIF project alerts | `/usr/bin/python3 /srv/cloudif/app-pointers/notifications-current/cloudif-notification-evaluator.py` | — |
 | [`components/control-plane/etc/systemd/system/cloudif-notification-evaluator.timer`](../components/control-plane/etc/systemd/system/cloudif-notification-evaluator.timer) | control-plane | timer | Periodic CloudIF alert evaluation | `—` | 2min; 2min |
 | [`components/control-plane/etc/systemd/system/cloudif-portal-qa.service`](../components/control-plane/etc/systemd/system/cloudif-portal-qa.service) | control-plane | service | CloudIF Portal QA isolated | `/usr/bin/python3 /srv/cloudif-qa/cloudif-admin-portal.py` | — |
+| [`components/control-plane/etc/systemd/system/cloudif-portal-readmodel-audit.service`](../components/control-plane/etc/systemd/system/cloudif-portal-readmodel-audit.service) | control-plane | service | CloudIF Portal nightly read-model reconciliation audit | `/usr/bin/python3 /usr/local/sbin/cloudif-portal-readmodel-audit.py` | — |
+| [`components/control-plane/etc/systemd/system/cloudif-portal-readmodel-audit.timer`](../components/control-plane/etc/systemd/system/cloudif-portal-readmodel-audit.timer) | control-plane | timer | Audit CloudIF Portal read-model against canonical/runtime state nightly | `—` | *-*-* 03:20:00 America/Sao_Paulo |
 | [`components/control-plane/etc/systemd/system/cloudif-portal-refresh-cache.service`](../components/control-plane/etc/systemd/system/cloudif-portal-refresh-cache.service) | control-plane | service | CloudIF Portal Refresh Cache | `/usr/bin/python3 /usr/local/sbin/cloudif-portal-refresh-cache.py` | — |
-| [`components/control-plane/etc/systemd/system/cloudif-portal-refresh-cache.timer`](../components/control-plane/etc/systemd/system/cloudif-portal-refresh-cache.timer) | control-plane | timer | Refresh CloudIF Portal cache every minute | `—` | 30s; 60s |
+| [`components/control-plane/etc/systemd/system/cloudif-portal-refresh-cache.timer`](../components/control-plane/etc/systemd/system/cloudif-portal-refresh-cache.timer) | control-plane | timer | Refresh CloudIF Portal read-model safety cache every five minutes | `—` | 30s; 5min |
 | [`components/control-plane/etc/systemd/system/cloudif-portal-ttl-janitor.service`](../components/control-plane/etc/systemd/system/cloudif-portal-ttl-janitor.service) | control-plane | service | CloudIF Portal TTL Janitor | `/usr/bin/python3 /usr/local/sbin/cloudif-portal-ttl-janitor.py` | — |
 | [`components/control-plane/etc/systemd/system/cloudif-portal-ttl-janitor.timer`](../components/control-plane/etc/systemd/system/cloudif-portal-ttl-janitor.timer) | control-plane | timer | Run CloudIF Portal TTL Janitor every 5 minutes | `—` | 2min; 5min |
 | [`components/control-plane/etc/systemd/system/cloudif-preview-broker.service`](../components/control-plane/etc/systemd/system/cloudif-preview-broker.service) | control-plane | service | CloudIF preview lifecycle broker | `/usr/bin/python3 /srv/cloudif/app-pointers/preview-broker-current/cloudif-preview-broker.py` | — |
