@@ -460,7 +460,7 @@ def _publish_linked_compose_homologated_candidate(slug,candidate,project,publica
     ident=_stage_identity(num,'publication',publication)
     if not _external_ok(ident['hostname']):raise RuntimeError('Validação HTTPS externa falhou para '+ident['hostname'])
     activation=_multiservice_activate_bridge(slug,num,publication,trace+'-activate')
-    pstatus,publisher=_post('http://10.62.91.3/publish',{'public_number':num,'deploy_number':int(candidate['deploy_number']),'alias':alias},npm_token,host='cloudif-publisher.internal',timeout=300)
+    pstatus,publisher=_post('http://10.62.91.3/publish',{'public_number':num,'deploy_number':int(candidate['deploy_number']),'publication_number':int(publication),'alias':alias},npm_token,host='cloudif-publisher.internal',timeout=300)
     if pstatus//100!=2 or not publisher.get('ok'):raise RuntimeError(_publication_error('https',publisher))
     stable=f'{num}.cloudiff.duckdns.org'
     if not _external_ok(stable):raise RuntimeError('Validação da URL estável falhou após ativação.')
@@ -1225,7 +1225,7 @@ def _publish_multiservice_homologated_candidate(slug,candidate,project,publicati
     ident=_stage_identity(num,'publication',publication)
     if not _external_ok(ident['hostname']):raise RuntimeError('Validação HTTPS externa falhou para '+ident['hostname'])
     activation=_multiservice_activate_bridge(slug,num,publication,trace+'-activate')
-    pstatus,publisher=_post('http://10.62.91.3/publish',{'public_number':num,'deploy_number':int(candidate['deploy_number']),'alias':alias},npm_token,host='cloudif-publisher.internal',timeout=300)
+    pstatus,publisher=_post('http://10.62.91.3/publish',{'public_number':num,'deploy_number':int(candidate['deploy_number']),'publication_number':int(publication),'alias':alias},npm_token,host='cloudif-publisher.internal',timeout=300)
     if pstatus//100!=2 or not publisher.get('ok'):raise RuntimeError(_publication_error('https',publisher))
     stable=f'{num}.cloudiff.duckdns.org'
     if not _external_ok(stable):raise RuntimeError('Validação da URL estável falhou após ativação.')
@@ -1270,7 +1270,7 @@ def publish_homologated_candidate(slug,candidate_number,user,progress=None,publi
     notify('https','Ativando URL de Publicação e domínio estável.')
     pstage,pdata=_post('http://10.62.91.3/stage',{'public_number':num,'stage':'publication','number':publication},nt,host='cloudif-publisher.internal',timeout=300)
     if pstage//100!=2 or not pdata.get('ok'):raise RuntimeError(_publication_error('https',pdata))
-    pstatus,publisher=_post('http://10.62.91.3/publish',{'public_number':num,'deploy_number':int(candidate['deploy_number']),'alias':alias},nt,host='cloudif-publisher.internal',timeout=300)
+    pstatus,publisher=_post('http://10.62.91.3/publish',{'public_number':num,'deploy_number':int(candidate['deploy_number']),'publication_number':int(publication),'alias':alias},nt,host='cloudif-publisher.internal',timeout=300)
     if pstatus//100!=2 or not publisher.get('ok'):raise RuntimeError(_publication_error('https',publisher))
     ident=_stage_identity(num,'publication',publication);stable=f'{num}.cloudiff.duckdns.org';now=_now();con=sqlite3.connect(DB);con.row_factory=sqlite3.Row;_ensure_schema(con)
     con.execute('update production_releases set is_active=0 where project_slug=?',(slug,));con.execute('''insert into production_releases(project_slug,public_number,publication_number,candidate_number,deploy_number,stage_code,hostname,stable_hostname,artifact_image_id,status,is_active,environment_revision,environment_digest,created_by,created_at,published_at) values(?,?,?,?,?,?,?,?,?,'published',1,?,?,?,?,?)''',(slug,num,publication,int(candidate_number),int(candidate['deploy_number']),ident['code'],ident['hostname'],stable,str(candidate['artifact_image_id']),int(runtime['environmentRevision']),str(runtime['environmentDigest']),actor,now,now))
