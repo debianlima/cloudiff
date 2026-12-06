@@ -234,6 +234,7 @@ class PublicationPermissionsTests(unittest.TestCase):
             ROOT/'components/control-plane/current-apps/portal-current/cloudif_portal_publications.py')
         module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
         module.DB=self.db;module._ensure_schema(self.con);self.con.commit()
+        module._rm.project_changed=lambda *args,**kwargs: None
         permissions=self.module()
         professor=self.user('teacher',['CloudIF-Professor'])
         permissions.set_permissions(self.con,'demo',professor,[
@@ -379,6 +380,7 @@ class PublicationPermissionsTests(unittest.TestCase):
             ROOT/'components/control-plane/current-apps/portal-current/cloudif_portal_publications.py')
         module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
         module.DB=self.db;module._ensure_schema(self.con);self.con.commit()
+        module._rm.project_changed=lambda *args,**kwargs: None
         permissions=self.module()
         if grant:
             permissions.set_permissions(self.con,'demo',self.user('teacher',['CloudIF-Professor']),
@@ -412,11 +414,15 @@ class PublicationPermissionsTests(unittest.TestCase):
                                        (row['job_id'],)).fetchone()
                 self.assertEqual(tuple(state),(username,'homologation_candidate','project_permission',expected))
 
-    def test_hn_rejects_group_derived_privilege_without_live_directory(self):
+    def test_hn_worker_rejects_group_derived_privilege_without_live_directory(self):
         module,actor=self._homologation_fixture('teacher')
-        with self.assertRaisesRegex(PermissionError,'homologation_role_revalidation_unavailable'):
-            module.enqueue_homologation('demo',actor)
-        self.assertEqual(self.con.execute('select count(*) from publication_jobs').fetchone()[0],0)
+        queued=module.enqueue_homologation('demo',actor)
+        self.assertTrue(queued['queued'])
+        claimed=module.claim_next_job()
+        self.assertIsNone(module.run_job(claimed))
+        row=self.con.execute('select status,message from publication_jobs where id=?',(queued['job_id'],)).fetchone()
+        self.assertEqual(row[0],'failed')
+        self.assertTrue('release_directory_unavailable' in row[1] or 'diretório de identidades' in row[1] or 'diretorio de identidades' in row[1], row[1])
 
     def test_public_alias_rejects_project_member_without_publish_grant(self):
         module,user=self._homologation_fixture(grant=False)
