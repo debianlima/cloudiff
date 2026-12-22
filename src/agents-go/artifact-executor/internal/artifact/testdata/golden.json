@@ -1,0 +1,1105 @@
+{
+  "errorCases": {
+    "bad_environment": {
+      "body": {
+        "error": {
+          "code": "invalid_environment",
+          "documentation": "multiservice-build-v1",
+          "field": "environment",
+          "message": "environment deve ser development, preview, homologation ou production."
+        },
+        "ok": false,
+        "secrets_exposed": false
+      },
+      "status": 400
+    },
+    "bad_ref": {
+      "body": {
+        "error": {
+          "code": "invalid_ref",
+          "documentation": "multiservice-build-v1",
+          "field": "ref",
+          "message": "ref deve ser uma referência relativa."
+        },
+        "ok": false,
+        "secrets_exposed": false
+      },
+      "status": 400
+    },
+    "bad_slug": {
+      "body": {
+        "error": {
+          "code": "invalid_project_slug",
+          "documentation": "multiservice-build-v1",
+          "field": "project_slug",
+          "message": "project_slug é inválido."
+        },
+        "ok": false,
+        "secrets_exposed": false
+      },
+      "status": 400
+    },
+    "command_secret": {
+      "body": {
+        "error": {
+          "code": "secret_value_not_allowed",
+          "documentation": "multiservice-build-v1",
+          "field": "services.0.build",
+          "message": "Comandos não podem conter valores secretos."
+        },
+        "ok": false,
+        "secrets_exposed": false
+      },
+      "status": 422
+    },
+    "missing_field": {
+      "body": {
+        "error": {
+          "code": "required_field_missing",
+          "detail": {
+            "missing": [
+              "plan_digest"
+            ]
+          },
+          "documentation": "multiservice-build-v1",
+          "field": "",
+          "message": "Campos obrigatórios estão ausentes."
+        },
+        "ok": false,
+        "secrets_exposed": false
+      },
+      "status": 400
+    },
+    "no_revision": {
+      "body": {
+        "error": {
+          "code": "configuration_required",
+          "documentation": "multiservice-build-v1",
+          "field": "config_revision",
+          "message": "O projeto precisa de uma configuração aprovada antes do build."
+        },
+        "ok": false,
+        "secrets_exposed": false
+      },
+      "status": 422
+    },
+    "no_services": {
+      "body": {
+        "error": {
+          "code": "invalid_services",
+          "documentation": "multiservice-build-v1",
+          "field": "services",
+          "message": "services deve conter entre 1 e 16 serviços."
+        },
+        "ok": false,
+        "secrets_exposed": false
+      },
+      "status": 422
+    },
+    "php_blocked": {
+      "body": {
+        "error": {
+          "code": "runtime_policy_blocked",
+          "detail": [
+            {
+              "reason": "php_base_failed_security_scan",
+              "scannerCounts": {
+                "CRITICAL": 1,
+                "HIGH": 17
+              },
+              "service": "web",
+              "status": "blocked"
+            },
+            {
+              "code": "base_image_not_approved",
+              "field": "toolchain.base",
+              "runtime": "php",
+              "service": "web",
+              "version": ""
+            }
+          ],
+          "documentation": "multiservice-build-v1",
+          "field": "services",
+          "message": "Um ou mais serviços ou itens da toolchain não possuem política homologada."
+        },
+        "ok": false,
+        "secrets_exposed": false
+      },
+      "status": 422
+    },
+    "private_hook": {
+      "body": {
+        "error": {
+          "code": "protected_path",
+          "documentation": "multiservice-build-v1",
+          "field": "services.0.hookSteps",
+          "message": "O caminho pertence a uma área protegida, privada ou gerada."
+        },
+        "ok": false,
+        "secrets_exposed": false
+      },
+      "status": 422
+    },
+    "unknown_active": {
+      "body": {
+        "error": {
+          "code": "unknown_active_toolchain_service",
+          "detail": [
+            "ghost"
+          ],
+          "documentation": "multiservice-build-v1",
+          "field": "activeToolchainImages",
+          "message": "A ativação contém serviço inexistente no plano."
+        },
+        "ok": false,
+        "secrets_exposed": false
+      },
+      "status": 400
+    },
+    "unsafe_path": {
+      "body": {
+        "error": {
+          "code": "unsafe_path",
+          "documentation": "multiservice-build-v1",
+          "field": "services.0.path",
+          "message": "O caminho não pode sair do repositório."
+        },
+        "ok": false,
+        "secrets_exposed": false
+      },
+      "status": 422
+    }
+  },
+  "multi": {
+    "request": {
+      "activeToolchainImages": {},
+      "archive_sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+      "config_digest": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "config_revision": 7,
+      "environment": "homologation",
+      "job_id": "build_89abcdef0123456789abcdef",
+      "plan_digest": "1111111111111111111111111111111111111111111111111111111111111111",
+      "project_slug": "primeiros-passos-cloudif-iff1860746",
+      "ref": "release/1.2.3",
+      "services": [
+        {
+          "build": null,
+          "excludePaths": [
+            "node_modules"
+          ],
+          "healthcheck": null,
+          "hookSteps": [],
+          "install": null,
+          "name": "web",
+          "path": "web",
+          "policy": {
+            "builder": "cgr.dev/chainguard/nginx@sha256:d36a7338ffc140bc1e3cd85e2eb9d3419cf8b03b848a2f26cc99db157f1f505d",
+            "reason": "approved_static_digest",
+            "runtimeImage": "cgr.dev/chainguard/nginx@sha256:d36a7338ffc140bc1e3cd85e2eb9d3419cf8b03b848a2f26cc99db157f1f505d",
+            "status": "ready"
+          },
+          "port": null,
+          "publish": "dist",
+          "runtime": "static",
+          "start": null,
+          "version": null
+        },
+        {
+          "build": null,
+          "excludePaths": [],
+          "healthcheck": null,
+          "hookSteps": [],
+          "install": null,
+          "name": "docs",
+          "path": "docs",
+          "policy": {
+            "builder": "cgr.dev/chainguard/nginx@sha256:d36a7338ffc140bc1e3cd85e2eb9d3419cf8b03b848a2f26cc99db157f1f505d",
+            "reason": "approved_static_digest",
+            "runtimeImage": "cgr.dev/chainguard/nginx@sha256:d36a7338ffc140bc1e3cd85e2eb9d3419cf8b03b848a2f26cc99db157f1f505d",
+            "status": "ready"
+          },
+          "port": null,
+          "publish": "public",
+          "runtime": "static",
+          "start": null,
+          "version": null
+        }
+      ],
+      "toolchain": {},
+      "toolchainValidations": [
+        {
+          "architecture": "amd64",
+          "base": {
+            "image": "cgr.dev/chainguard/nginx@sha256:e4ff957080737c90a9ecfeaa40e3d19ea9d687e9cacda2f2a031c75ffcdd72b7",
+            "imageId": "sha256:e4ff957080737c90a9ecfeaa40e3d19ea9d687e9cacda2f2a031c75ffcdd72b7",
+            "runtime": "static",
+            "runtimeImage": null,
+            "runtimeImageId": null,
+            "user": "65532",
+            "version": "default"
+          },
+          "blockers": [],
+          "buildable": true,
+          "catalogVersion": 1,
+          "ok": true,
+          "provision": {
+            "network": {
+              "domains": [],
+              "mode": "none"
+            },
+            "script": "",
+            "timeoutSeconds": 0
+          },
+          "runtime": "static",
+          "script": {
+            "blockers": [],
+            "digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "networkCommandsDetected": false,
+            "ok": true,
+            "path": "",
+            "size": 0,
+            "syntaxValid": true,
+            "warnings": []
+          },
+          "secretValuesIncluded": false,
+          "service": "web",
+          "systemPackages": [],
+          "toolchainDigest": "f6937ca1026f9273d0595945c95fcabcfe778aa3629477b4090a01bb8b561cfb",
+          "toolchainMaterial": {
+            "architecture": "amd64",
+            "base": {
+              "image": "cgr.dev/chainguard/nginx@sha256:e4ff957080737c90a9ecfeaa40e3d19ea9d687e9cacda2f2a031c75ffcdd72b7",
+              "imageId": "sha256:e4ff957080737c90a9ecfeaa40e3d19ea9d687e9cacda2f2a031c75ffcdd72b7",
+              "runtime": "static",
+              "runtimeImage": null,
+              "runtimeImageId": null,
+              "user": "65532",
+              "version": "default"
+            },
+            "catalogVersion": 1,
+            "provision": {
+              "digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "network": {
+                "domains": [],
+                "mode": "none"
+              },
+              "path": "",
+              "timeoutSeconds": 0
+            },
+            "systemPackages": [],
+            "tools": []
+          },
+          "tools": [],
+          "version": null,
+          "warnings": []
+        },
+        {
+          "architecture": "amd64",
+          "base": {
+            "image": "cgr.dev/chainguard/nginx@sha256:e4ff957080737c90a9ecfeaa40e3d19ea9d687e9cacda2f2a031c75ffcdd72b7",
+            "imageId": "sha256:e4ff957080737c90a9ecfeaa40e3d19ea9d687e9cacda2f2a031c75ffcdd72b7",
+            "runtime": "static",
+            "runtimeImage": null,
+            "runtimeImageId": null,
+            "user": "65532",
+            "version": "default"
+          },
+          "blockers": [],
+          "buildable": true,
+          "catalogVersion": 1,
+          "ok": true,
+          "provision": {
+            "network": {
+              "domains": [],
+              "mode": "none"
+            },
+            "script": "",
+            "timeoutSeconds": 0
+          },
+          "runtime": "static",
+          "script": {
+            "blockers": [],
+            "digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "networkCommandsDetected": false,
+            "ok": true,
+            "path": "",
+            "size": 0,
+            "syntaxValid": true,
+            "warnings": []
+          },
+          "secretValuesIncluded": false,
+          "service": "docs",
+          "systemPackages": [],
+          "toolchainDigest": "f6937ca1026f9273d0595945c95fcabcfe778aa3629477b4090a01bb8b561cfb",
+          "toolchainMaterial": {
+            "architecture": "amd64",
+            "base": {
+              "image": "cgr.dev/chainguard/nginx@sha256:e4ff957080737c90a9ecfeaa40e3d19ea9d687e9cacda2f2a031c75ffcdd72b7",
+              "imageId": "sha256:e4ff957080737c90a9ecfeaa40e3d19ea9d687e9cacda2f2a031c75ffcdd72b7",
+              "runtime": "static",
+              "runtimeImage": null,
+              "runtimeImageId": null,
+              "user": "65532",
+              "version": "default"
+            },
+            "catalogVersion": 1,
+            "provision": {
+              "digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "network": {
+                "domains": [],
+                "mode": "none"
+              },
+              "path": "",
+              "timeoutSeconds": 0
+            },
+            "systemPackages": [],
+            "tools": []
+          },
+          "tools": [],
+          "version": null,
+          "warnings": []
+        }
+      ],
+      "toolchain_digest": "0000000000000000000000000000000000000000000000000000000000000000",
+      "trace_id": "trace-0002"
+    },
+    "toolchainDigest": "f6937ca1026f9273d0595945c95fcabcfe778aa3629477b4090a01bb8b561cfb",
+    "toolchainSetDigest": "064c9c0eaf5d52fc8d3ebc727bc6359899233d0a7d3a585d3a41b27efbd73813",
+    "validations": [
+      {
+        "architecture": "amd64",
+        "base": {
+          "image": "cgr.dev/chainguard/nginx@sha256:e4ff957080737c90a9ecfeaa40e3d19ea9d687e9cacda2f2a031c75ffcdd72b7",
+          "imageId": "sha256:e4ff957080737c90a9ecfeaa40e3d19ea9d687e9cacda2f2a031c75ffcdd72b7",
+          "runtime": "static",
+          "runtimeImage": null,
+          "runtimeImageId": null,
+          "user": "65532",
+          "version": "default"
+        },
+        "blockers": [],
+        "buildable": true,
+        "catalogVersion": 1,
+        "ok": true,
+        "provision": {
+          "network": {
+            "domains": [],
+            "mode": "none"
+          },
+          "script": "",
+          "timeoutSeconds": 0
+        },
+        "runtime": "static",
+        "script": {
+          "blockers": [],
+          "digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "networkCommandsDetected": false,
+          "ok": true,
+          "path": "",
+          "size": 0,
+          "syntaxValid": true,
+          "warnings": []
+        },
+        "secretValuesIncluded": false,
+        "service": "web",
+        "systemPackages": [],
+        "toolchainDigest": "f6937ca1026f9273d0595945c95fcabcfe778aa3629477b4090a01bb8b561cfb",
+        "toolchainMaterial": {
+          "architecture": "amd64",
+          "base": {
+            "image": "cgr.dev/chainguard/nginx@sha256:e4ff957080737c90a9ecfeaa40e3d19ea9d687e9cacda2f2a031c75ffcdd72b7",
+            "imageId": "sha256:e4ff957080737c90a9ecfeaa40e3d19ea9d687e9cacda2f2a031c75ffcdd72b7",
+            "runtime": "static",
+            "runtimeImage": null,
+            "runtimeImageId": null,
+            "user": "65532",
+            "version": "default"
+          },
+          "catalogVersion": 1,
+          "provision": {
+            "digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "network": {
+              "domains": [],
+              "mode": "none"
+            },
+            "path": "",
+            "timeoutSeconds": 0
+          },
+          "systemPackages": [],
+          "tools": []
+        },
+        "tools": [],
+        "version": null,
+        "warnings": []
+      },
+      {
+        "architecture": "amd64",
+        "base": {
+          "image": "cgr.dev/chainguard/nginx@sha256:e4ff957080737c90a9ecfeaa40e3d19ea9d687e9cacda2f2a031c75ffcdd72b7",
+          "imageId": "sha256:e4ff957080737c90a9ecfeaa40e3d19ea9d687e9cacda2f2a031c75ffcdd72b7",
+          "runtime": "static",
+          "runtimeImage": null,
+          "runtimeImageId": null,
+          "user": "65532",
+          "version": "default"
+        },
+        "blockers": [],
+        "buildable": true,
+        "catalogVersion": 1,
+        "ok": true,
+        "provision": {
+          "network": {
+            "domains": [],
+            "mode": "none"
+          },
+          "script": "",
+          "timeoutSeconds": 0
+        },
+        "runtime": "static",
+        "script": {
+          "blockers": [],
+          "digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "networkCommandsDetected": false,
+          "ok": true,
+          "path": "",
+          "size": 0,
+          "syntaxValid": true,
+          "warnings": []
+        },
+        "secretValuesIncluded": false,
+        "service": "docs",
+        "systemPackages": [],
+        "toolchainDigest": "f6937ca1026f9273d0595945c95fcabcfe778aa3629477b4090a01bb8b561cfb",
+        "toolchainMaterial": {
+          "architecture": "amd64",
+          "base": {
+            "image": "cgr.dev/chainguard/nginx@sha256:e4ff957080737c90a9ecfeaa40e3d19ea9d687e9cacda2f2a031c75ffcdd72b7",
+            "imageId": "sha256:e4ff957080737c90a9ecfeaa40e3d19ea9d687e9cacda2f2a031c75ffcdd72b7",
+            "runtime": "static",
+            "runtimeImage": null,
+            "runtimeImageId": null,
+            "user": "65532",
+            "version": "default"
+          },
+          "catalogVersion": 1,
+          "provision": {
+            "digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "network": {
+              "domains": [],
+              "mode": "none"
+            },
+            "path": "",
+            "timeoutSeconds": 0
+          },
+          "systemPackages": [],
+          "tools": []
+        },
+        "tools": [],
+        "version": null,
+        "warnings": []
+      }
+    ]
+  },
+  "static": {
+    "request": {
+      "activeToolchainImages": {},
+      "archive_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "config_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "config_revision": 3,
+      "environment": "development",
+      "job_id": "build_0123456789abcdef01234567",
+      "plan_digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "project_slug": "atalhos-cloudif-iff1860746",
+      "ref": "main",
+      "services": [
+        {
+          "build": null,
+          "excludePaths": [],
+          "healthcheck": null,
+          "hookSteps": [],
+          "install": null,
+          "name": "web",
+          "path": "site",
+          "policy": {
+            "builder": "cgr.dev/chainguard/nginx@sha256:d36a7338ffc140bc1e3cd85e2eb9d3419cf8b03b848a2f26cc99db157f1f505d",
+            "reason": "approved_static_digest",
+            "runtimeImage": "cgr.dev/chainguard/nginx@sha256:d36a7338ffc140bc1e3cd85e2eb9d3419cf8b03b848a2f26cc99db157f1f505d",
+            "status": "ready"
+          },
+          "port": null,
+          "publish": "public",
+          "runtime": "static",
+          "start": null,
+          "version": null
+        }
+      ],
+      "toolchain": {},
+      "toolchainValidations": [
+        {
+          "architecture": "amd64",
+          "base": {
+            "image": "cgr.dev/chainguard/nginx@sha256:e4ff957080737c90a9ecfeaa40e3d19ea9d687e9cacda2f2a031c75ffcdd72b7",
+            "imageId": "sha256:e4ff957080737c90a9ecfeaa40e3d19ea9d687e9cacda2f2a031c75ffcdd72b7",
+            "runtime": "static",
+            "runtimeImage": null,
+            "runtimeImageId": null,
+            "user": "65532",
+            "version": "default"
+          },
+          "blockers": [],
+          "buildable": true,
+          "catalogVersion": 1,
+          "ok": true,
+          "provision": {
+            "network": {
+              "domains": [],
+              "mode": "none"
+            },
+            "script": "",
+            "timeoutSeconds": 0
+          },
+          "runtime": "static",
+          "script": {
+            "blockers": [],
+            "digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "networkCommandsDetected": false,
+            "ok": true,
+            "path": "",
+            "size": 0,
+            "syntaxValid": true,
+            "warnings": []
+          },
+          "secretValuesIncluded": false,
+          "service": "web",
+          "systemPackages": [],
+          "toolchainDigest": "f6937ca1026f9273d0595945c95fcabcfe778aa3629477b4090a01bb8b561cfb",
+          "toolchainMaterial": {
+            "architecture": "amd64",
+            "base": {
+              "image": "cgr.dev/chainguard/nginx@sha256:e4ff957080737c90a9ecfeaa40e3d19ea9d687e9cacda2f2a031c75ffcdd72b7",
+              "imageId": "sha256:e4ff957080737c90a9ecfeaa40e3d19ea9d687e9cacda2f2a031c75ffcdd72b7",
+              "runtime": "static",
+              "runtimeImage": null,
+              "runtimeImageId": null,
+              "user": "65532",
+              "version": "default"
+            },
+            "catalogVersion": 1,
+            "provision": {
+              "digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "network": {
+                "domains": [],
+                "mode": "none"
+              },
+              "path": "",
+              "timeoutSeconds": 0
+            },
+            "systemPackages": [],
+            "tools": []
+          },
+          "tools": [],
+          "version": null,
+          "warnings": []
+        }
+      ],
+      "toolchain_digest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "trace_id": "trace-0001"
+    },
+    "toolchainDigest": "f6937ca1026f9273d0595945c95fcabcfe778aa3629477b4090a01bb8b561cfb",
+    "toolchainSetDigest": "df59839578f6ed317c669d154be2f2c55a327f5dc7c23f2a98697883321fb60a",
+    "validations": [
+      {
+        "architecture": "amd64",
+        "base": {
+          "image": "cgr.dev/chainguard/nginx@sha256:e4ff957080737c90a9ecfeaa40e3d19ea9d687e9cacda2f2a031c75ffcdd72b7",
+          "imageId": "sha256:e4ff957080737c90a9ecfeaa40e3d19ea9d687e9cacda2f2a031c75ffcdd72b7",
+          "runtime": "static",
+          "runtimeImage": null,
+          "runtimeImageId": null,
+          "user": "65532",
+          "version": "default"
+        },
+        "blockers": [],
+        "buildable": true,
+        "catalogVersion": 1,
+        "ok": true,
+        "provision": {
+          "network": {
+            "domains": [],
+            "mode": "none"
+          },
+          "script": "",
+          "timeoutSeconds": 0
+        },
+        "runtime": "static",
+        "script": {
+          "blockers": [],
+          "digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "networkCommandsDetected": false,
+          "ok": true,
+          "path": "",
+          "size": 0,
+          "syntaxValid": true,
+          "warnings": []
+        },
+        "secretValuesIncluded": false,
+        "service": "web",
+        "systemPackages": [],
+        "toolchainDigest": "f6937ca1026f9273d0595945c95fcabcfe778aa3629477b4090a01bb8b561cfb",
+        "toolchainMaterial": {
+          "architecture": "amd64",
+          "base": {
+            "image": "cgr.dev/chainguard/nginx@sha256:e4ff957080737c90a9ecfeaa40e3d19ea9d687e9cacda2f2a031c75ffcdd72b7",
+            "imageId": "sha256:e4ff957080737c90a9ecfeaa40e3d19ea9d687e9cacda2f2a031c75ffcdd72b7",
+            "runtime": "static",
+            "runtimeImage": null,
+            "runtimeImageId": null,
+            "user": "65532",
+            "version": "default"
+          },
+          "catalogVersion": 1,
+          "provision": {
+            "digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "network": {
+              "domains": [],
+              "mode": "none"
+            },
+            "path": "",
+            "timeoutSeconds": 0
+          },
+          "systemPackages": [],
+          "tools": []
+        },
+        "tools": [],
+        "version": null,
+        "warnings": []
+      }
+    ]
+  },
+  "toolchainCases": {
+    "amd32": {
+      "architecture": "arm64",
+      "base": {
+        "image": "cgr.dev/chainguard/nginx@sha256:e4ff957080737c90a9ecfeaa40e3d19ea9d687e9cacda2f2a031c75ffcdd72b7",
+        "imageId": "sha256:e4ff957080737c90a9ecfeaa40e3d19ea9d687e9cacda2f2a031c75ffcdd72b7",
+        "runtime": "static",
+        "runtimeImage": null,
+        "runtimeImageId": null,
+        "user": "65532",
+        "version": "default"
+      },
+      "blockers": [
+        {
+          "allowedValues": [
+            "amd64"
+          ],
+          "architecture": "arm64",
+          "code": "architecture_not_approved",
+          "field": "toolchain.architecture"
+        },
+        {
+          "architecture": "arm64",
+          "code": "base_image_architecture_not_supported",
+          "field": "toolchain.base"
+        }
+      ],
+      "buildable": false,
+      "catalogVersion": 1,
+      "ok": false,
+      "provision": {
+        "network": {
+          "domains": [],
+          "mode": "none"
+        },
+        "script": "",
+        "timeoutSeconds": 0
+      },
+      "runtime": "static",
+      "script": {
+        "blockers": [],
+        "digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "networkCommandsDetected": false,
+        "ok": true,
+        "path": "",
+        "size": 0,
+        "syntaxValid": true,
+        "warnings": []
+      },
+      "secretValuesIncluded": false,
+      "systemPackages": [],
+      "toolchainDigest": "e8a814b59ee1e889061a1c0b2922b05a4e4f4d6de9ce63893778be2f4909b9eb",
+      "toolchainMaterial": {
+        "architecture": "arm64",
+        "base": {
+          "image": "cgr.dev/chainguard/nginx@sha256:e4ff957080737c90a9ecfeaa40e3d19ea9d687e9cacda2f2a031c75ffcdd72b7",
+          "imageId": "sha256:e4ff957080737c90a9ecfeaa40e3d19ea9d687e9cacda2f2a031c75ffcdd72b7",
+          "runtime": "static",
+          "runtimeImage": null,
+          "runtimeImageId": null,
+          "user": "65532",
+          "version": "default"
+        },
+        "catalogVersion": 1,
+        "provision": {
+          "digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "network": {
+            "domains": [],
+            "mode": "none"
+          },
+          "path": "",
+          "timeoutSeconds": 0
+        },
+        "systemPackages": [],
+        "tools": []
+      },
+      "tools": [],
+      "version": null,
+      "warnings": []
+    },
+    "node24": {
+      "architecture": "amd64",
+      "base": {
+        "image": "",
+        "imageId": null,
+        "runtime": "node",
+        "runtimeImage": null,
+        "runtimeImageId": null,
+        "user": null,
+        "version": "24"
+      },
+      "blockers": [
+        {
+          "code": "base_image_not_approved",
+          "field": "toolchain.base",
+          "runtime": "node",
+          "version": "24"
+        }
+      ],
+      "buildable": false,
+      "catalogVersion": 1,
+      "ok": false,
+      "provision": {
+        "network": {
+          "domains": [],
+          "mode": "none"
+        },
+        "script": "",
+        "timeoutSeconds": 0
+      },
+      "runtime": "node",
+      "script": {
+        "blockers": [],
+        "digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "networkCommandsDetected": false,
+        "ok": true,
+        "path": "",
+        "size": 0,
+        "syntaxValid": true,
+        "warnings": []
+      },
+      "secretValuesIncluded": false,
+      "systemPackages": [],
+      "toolchainDigest": "fdc020ffd33409f5d243c775f3df0bb3cef462ddca22914f1551dbf65fe8e57d",
+      "toolchainMaterial": {
+        "architecture": "amd64",
+        "base": {
+          "image": "",
+          "imageId": null,
+          "runtime": "node",
+          "runtimeImage": null,
+          "runtimeImageId": null,
+          "user": null,
+          "version": "24"
+        },
+        "catalogVersion": 1,
+        "provision": {
+          "digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "network": {
+            "domains": [],
+            "mode": "none"
+          },
+          "path": "",
+          "timeoutSeconds": 0
+        },
+        "systemPackages": [],
+        "tools": []
+      },
+      "tools": [],
+      "version": "24",
+      "warnings": []
+    },
+    "static-base": {
+      "architecture": "amd64",
+      "base": {
+        "image": "cgr.dev/chainguard/nginx@sha256:e4ff957080737c90a9ecfeaa40e3d19ea9d687e9cacda2f2a031c75ffcdd72b7",
+        "imageId": "sha256:e4ff957080737c90a9ecfeaa40e3d19ea9d687e9cacda2f2a031c75ffcdd72b7",
+        "runtime": "static",
+        "runtimeImage": null,
+        "runtimeImageId": null,
+        "user": "65532",
+        "version": "default"
+      },
+      "blockers": [],
+      "buildable": true,
+      "catalogVersion": 1,
+      "ok": true,
+      "provision": {
+        "network": {
+          "domains": [],
+          "mode": "none"
+        },
+        "script": "",
+        "timeoutSeconds": 0
+      },
+      "runtime": "static",
+      "script": {
+        "blockers": [],
+        "digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "networkCommandsDetected": false,
+        "ok": true,
+        "path": "",
+        "size": 0,
+        "syntaxValid": true,
+        "warnings": []
+      },
+      "secretValuesIncluded": false,
+      "systemPackages": [],
+      "toolchainDigest": "f6937ca1026f9273d0595945c95fcabcfe778aa3629477b4090a01bb8b561cfb",
+      "toolchainMaterial": {
+        "architecture": "amd64",
+        "base": {
+          "image": "cgr.dev/chainguard/nginx@sha256:e4ff957080737c90a9ecfeaa40e3d19ea9d687e9cacda2f2a031c75ffcdd72b7",
+          "imageId": "sha256:e4ff957080737c90a9ecfeaa40e3d19ea9d687e9cacda2f2a031c75ffcdd72b7",
+          "runtime": "static",
+          "runtimeImage": null,
+          "runtimeImageId": null,
+          "user": "65532",
+          "version": "default"
+        },
+        "catalogVersion": 1,
+        "provision": {
+          "digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "network": {
+            "domains": [],
+            "mode": "none"
+          },
+          "path": "",
+          "timeoutSeconds": 0
+        },
+        "systemPackages": [],
+        "tools": []
+      },
+      "tools": [],
+      "version": "default",
+      "warnings": []
+    },
+    "static-empty": {
+      "architecture": "amd64",
+      "base": {
+        "image": "cgr.dev/chainguard/nginx@sha256:e4ff957080737c90a9ecfeaa40e3d19ea9d687e9cacda2f2a031c75ffcdd72b7",
+        "imageId": "sha256:e4ff957080737c90a9ecfeaa40e3d19ea9d687e9cacda2f2a031c75ffcdd72b7",
+        "runtime": "static",
+        "runtimeImage": null,
+        "runtimeImageId": null,
+        "user": "65532",
+        "version": "default"
+      },
+      "blockers": [],
+      "buildable": true,
+      "catalogVersion": 1,
+      "ok": true,
+      "provision": {
+        "network": {
+          "domains": [],
+          "mode": "none"
+        },
+        "script": "",
+        "timeoutSeconds": 0
+      },
+      "runtime": "static",
+      "script": {
+        "blockers": [],
+        "digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "networkCommandsDetected": false,
+        "ok": true,
+        "path": "",
+        "size": 0,
+        "syntaxValid": true,
+        "warnings": []
+      },
+      "secretValuesIncluded": false,
+      "systemPackages": [],
+      "toolchainDigest": "f6937ca1026f9273d0595945c95fcabcfe778aa3629477b4090a01bb8b561cfb",
+      "toolchainMaterial": {
+        "architecture": "amd64",
+        "base": {
+          "image": "cgr.dev/chainguard/nginx@sha256:e4ff957080737c90a9ecfeaa40e3d19ea9d687e9cacda2f2a031c75ffcdd72b7",
+          "imageId": "sha256:e4ff957080737c90a9ecfeaa40e3d19ea9d687e9cacda2f2a031c75ffcdd72b7",
+          "runtime": "static",
+          "runtimeImage": null,
+          "runtimeImageId": null,
+          "user": "65532",
+          "version": "default"
+        },
+        "catalogVersion": 1,
+        "provision": {
+          "digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "network": {
+            "domains": [],
+            "mode": "none"
+          },
+          "path": "",
+          "timeoutSeconds": 0
+        },
+        "systemPackages": [],
+        "tools": []
+      },
+      "tools": [],
+      "version": null,
+      "warnings": []
+    },
+    "static-wrong-image": {
+      "architecture": "amd64",
+      "base": {
+        "image": "cgr.dev/chainguard/nginx@sha256:e4ff957080737c90a9ecfeaa40e3d19ea9d687e9cacda2f2a031c75ffcdd72b7",
+        "imageId": "sha256:e4ff957080737c90a9ecfeaa40e3d19ea9d687e9cacda2f2a031c75ffcdd72b7",
+        "runtime": "static",
+        "runtimeImage": null,
+        "runtimeImageId": null,
+        "user": "65532",
+        "version": "default"
+      },
+      "blockers": [
+        {
+          "code": "base_image_not_catalog_pinned",
+          "expected": "cgr.dev/chainguard/nginx@sha256:e4ff957080737c90a9ecfeaa40e3d19ea9d687e9cacda2f2a031c75ffcdd72b7",
+          "field": "toolchain.base.image"
+        }
+      ],
+      "buildable": false,
+      "catalogVersion": 1,
+      "ok": false,
+      "provision": {
+        "network": {
+          "domains": [],
+          "mode": "none"
+        },
+        "script": "",
+        "timeoutSeconds": 0
+      },
+      "runtime": "static",
+      "script": {
+        "blockers": [],
+        "digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "networkCommandsDetected": false,
+        "ok": true,
+        "path": "",
+        "size": 0,
+        "syntaxValid": true,
+        "warnings": []
+      },
+      "secretValuesIncluded": false,
+      "systemPackages": [],
+      "toolchainDigest": "f6937ca1026f9273d0595945c95fcabcfe778aa3629477b4090a01bb8b561cfb",
+      "toolchainMaterial": {
+        "architecture": "amd64",
+        "base": {
+          "image": "cgr.dev/chainguard/nginx@sha256:e4ff957080737c90a9ecfeaa40e3d19ea9d687e9cacda2f2a031c75ffcdd72b7",
+          "imageId": "sha256:e4ff957080737c90a9ecfeaa40e3d19ea9d687e9cacda2f2a031c75ffcdd72b7",
+          "runtime": "static",
+          "runtimeImage": null,
+          "runtimeImageId": null,
+          "user": "65532",
+          "version": "default"
+        },
+        "catalogVersion": 1,
+        "provision": {
+          "digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "network": {
+            "domains": [],
+            "mode": "none"
+          },
+          "path": "",
+          "timeoutSeconds": 0
+        },
+        "systemPackages": [],
+        "tools": []
+      },
+      "tools": [],
+      "version": null,
+      "warnings": []
+    },
+    "unknown-tool": {
+      "architecture": "amd64",
+      "base": {
+        "image": "cgr.dev/chainguard/nginx@sha256:e4ff957080737c90a9ecfeaa40e3d19ea9d687e9cacda2f2a031c75ffcdd72b7",
+        "imageId": "sha256:e4ff957080737c90a9ecfeaa40e3d19ea9d687e9cacda2f2a031c75ffcdd72b7",
+        "runtime": "static",
+        "runtimeImage": null,
+        "runtimeImageId": null,
+        "user": "65532",
+        "version": "default"
+      },
+      "blockers": [
+        {
+          "code": "catalog_item_not_approved",
+          "field": "toolchain.tools.0",
+          "name": "ripgrep",
+          "version": "system"
+        }
+      ],
+      "buildable": false,
+      "catalogVersion": 1,
+      "ok": false,
+      "provision": {
+        "network": {
+          "domains": [],
+          "mode": "none"
+        },
+        "script": "",
+        "timeoutSeconds": 0
+      },
+      "runtime": "static",
+      "script": {
+        "blockers": [],
+        "digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "networkCommandsDetected": false,
+        "ok": true,
+        "path": "",
+        "size": 0,
+        "syntaxValid": true,
+        "warnings": []
+      },
+      "secretValuesIncluded": false,
+      "systemPackages": [],
+      "toolchainDigest": "f6937ca1026f9273d0595945c95fcabcfe778aa3629477b4090a01bb8b561cfb",
+      "toolchainMaterial": {
+        "architecture": "amd64",
+        "base": {
+          "image": "cgr.dev/chainguard/nginx@sha256:e4ff957080737c90a9ecfeaa40e3d19ea9d687e9cacda2f2a031c75ffcdd72b7",
+          "imageId": "sha256:e4ff957080737c90a9ecfeaa40e3d19ea9d687e9cacda2f2a031c75ffcdd72b7",
+          "runtime": "static",
+          "runtimeImage": null,
+          "runtimeImageId": null,
+          "user": "65532",
+          "version": "default"
+        },
+        "catalogVersion": 1,
+        "provision": {
+          "digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "network": {
+            "domains": [],
+            "mode": "none"
+          },
+          "path": "",
+          "timeoutSeconds": 0
+        },
+        "systemPackages": [],
+        "tools": []
+      },
+      "tools": [],
+      "version": null,
+      "warnings": []
+    }
+  }
+}

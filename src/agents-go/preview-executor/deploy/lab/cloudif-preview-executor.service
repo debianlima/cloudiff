@@ -1,0 +1,14 @@
+[Unit]
+Description=CloudIFF preview executor (legacy lab stub)
+After=network.target
+
+[Service]
+Type=simple
+Environment=PORT=18215
+Environment=DB=/var/lib/cloudif/preview-executor/previews.sqlite3
+Environment=MARKER=/run/cloudif-legacy-stub.started
+ExecStart=/usr/bin/python3 /opt/cloudiff/legacy/preview-executor-stub.py
+Restart=no
+
+[Install]
+WantedBy=multi-user.target

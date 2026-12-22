@@ -1,0 +1,69 @@
+[Unit]
+Description=CloudIFF multiservice preview executor (Go)
+Documentation=file:/opt/cloudiff/multiservice-preview-executor/current/README.md
+# Replaces the legacy Python unit with the same name. Requires=docker.service
+# was removed on purpose (2026-12-13 boot failure, forja-code.md §9.1): the
+# binary does not open the Docker socket at boot, /readyz probes it lazily and
+# Restart=on-failure covers a late daemon.
+Wants=network-online.target docker.service
+After=network-online.target docker.service
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+User=cloudiff-preview
+Group=cloudiff-preview
+SupplementaryGroups=docker
+EnvironmentFile=/etc/cloudif/multiservice-preview-executor.env
+Environment=CLOUDIF_MULTISERVICE_PREVIEW_EXECUTOR_HOST=10.62.91.2
+Environment=CLOUDIF_MULTISERVICE_PREVIEW_EXECUTOR_PORT=18227
+Environment=CLOUDIF_PREVIEW_EXECUTOR_STATE=/var/lib/cloudif/multiservice-preview-executor/previews.json
+Environment=DOCKER_HOST=unix:///var/run/docker.sock
+# Conditional cutover path (CUTOVER.md §4): refuse payloads carrying u47
+# contract extensions instead of silently ignoring them. EnvironmentFile wins
+# if it defines the same key; remove this line only after P0 1-3 are closed.
+Environment=CLOUDIF_PREVIEW_STRICT_PAYLOAD=1
+ExecStart=/opt/cloudiff/multiservice-preview-executor/current/multiservice-preview-executor
+Restart=on-failure
+RestartSec=2s
+TimeoutStopSec=30s
+KillSignal=SIGTERM
+StateDirectory=cloudif/multiservice-preview-executor
+StateDirectoryMode=0750
+
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectClock=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectHostname=yes
+ProtectProc=invisible
+ProcSubset=pid
+RestrictNamespaces=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RestrictRealtime=yes
+SystemCallArchitectures=native
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+CapabilityBoundingSet=
+AmbientCapabilities=
+UMask=0077
+MemoryMax=256M
+TasksMax=256
+ReadWritePaths=/var/lib/cloudif/multiservice-preview-executor
+ReadOnlyPaths=/etc/cloudif/multiservice-preview-executor.env
+# Preview proxy target is 127.0.0.1:<ephemeral>; the daemon is local (unix).
+IPAddressAllow=127.0.0.0/8
+IPAddressAllow=10.0.0.0/8
+IPAddressAllow=172.16.0.0/12
+IPAddressAllow=192.168.0.0/16
+IPAddressDeny=any
+
+[Install]
+WantedBy=multi-user.target

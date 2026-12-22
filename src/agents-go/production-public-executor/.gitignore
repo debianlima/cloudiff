@@ -1,0 +1,5 @@
+/bin/
+/lab/bin/
+/state.json
+*.test
+*.out

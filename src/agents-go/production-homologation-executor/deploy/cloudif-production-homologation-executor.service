@@ -1,0 +1,60 @@
+[Unit]
+Description=CloudIFF disposable production homologation executor (Go)
+Documentation=file:///usr/local/lib/cloudif/production-homologation-executor/docs/CUTOVER.md
+After=docker.service network-online.target
+Requires=docker.service
+Wants=network-online.target
+# A unit that flaps must stop, not spin: docker.service can still be starting
+# when the host boots (forja-code.md §9).
+StartLimitIntervalSec=60
+StartLimitBurst=3
+
+[Service]
+Type=simple
+User=root
+Group=root
+EnvironmentFile=/etc/cloudif/production-homologation-executor.env
+# ProtectHome=true hides /root; point the docker CLI at an empty config path
+# inside the writable state directory so it never tries to read /root/.docker.
+Environment=DOCKER_CONFIG=/var/lib/cloudif/production-homologation/.docker
+ExecStart=/usr/local/lib/cloudif/production-homologation-executor/production-homologation-executor serve
+Restart=on-failure
+RestartSec=5s
+
+# Shutdown budget. TimeoutStopSec MUST stay above
+# CLOUDIF_HOMOLOGATION_SHUTDOWN_TIMEOUT (=180s in the env file), which itself
+# must be at least CLOUDIF_HOMOLOGATION_DEPLOY_TIMEOUT (3m): a stop that lands
+# in the middle of a deploy otherwise kills the alias switch and leaves the
+# publication network without the `cloudif-prod-homologation` endpoint.
+# KillMode=mixed sends SIGTERM to the service only; the docker CLI children it
+# spawned keep their own lifetime until the cgroup is killed.
+TimeoutStopSec=210s
+KillMode=mixed
+KillSignal=SIGTERM
+SendSIGKILL=yes
+
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+RestrictSUIDSGID=true
+LockPersonality=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+MemoryMax=256M
+TasksMax=64
+
+# state.json is the only writable path besides the Docker socket. /run/docker.sock
+# is the real socket path on modern units (/var/run is a symlink to /run).
+# The state directory MUST exist before the first start: systemd cannot create
+# a ReadWritePaths= target, and the unit fails to set up its namespace if the
+# directory is missing. The cutover procedure creates it before install.
+ReadWritePaths=/var/lib/cloudif/production-homologation /run/docker.sock
+ReadOnlyPaths=/etc/cloudif/production-homologation-executor.env
+
+[Install]
+WantedBy=multi-user.target

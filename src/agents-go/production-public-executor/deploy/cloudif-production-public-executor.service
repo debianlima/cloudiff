@@ -1,0 +1,63 @@
+# CloudIFF production public executor (Go, blue-green)
+# Install as /etc/systemd/system/cloudif-production-public-executor.service.
+# Mirrors MIGRATION.md section 4. The sandbox directives below were validated
+# on a real systemd 255 host with a real Docker daemon (VALIDATION.md section 6);
+# systemd-analyze security scores it 2.5 (OK).
+#
+# Do not add CLOUDIF_PRODUCTION_PUBLIC_STATE_ALLOW_EMPTY=1 to the environment
+# file for this host: production always has an imported ledger, and starting
+# with an empty one would adopt the live alias container and renumber history.
+[Unit]
+Description=CloudIFF production public executor (Go, blue-green)
+After=network-online.target docker.service
+Wants=network-online.target
+Requires=docker.service
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+User=cloudif-prod-public
+Group=cloudif-prod-public
+SupplementaryGroups=docker
+UMask=0077
+EnvironmentFile=/etc/cloudif/production-public.env
+Environment=GOMEMLIMIT=48MiB
+ExecStart=/usr/local/lib/cloudif/production-public-executor/production-public-executor
+Restart=always
+RestartSec=2s
+TimeoutStopSec=180s
+KillSignal=SIGTERM
+StateDirectory=cloudif/production-public
+StateDirectoryMode=0750
+RuntimeDirectory=cloudif-production-public
+RuntimeDirectoryMode=0750
+
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectHome=true
+ProtectSystem=strict
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+RestrictSUIDSGID=true
+RestrictRealtime=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+CapabilityBoundingSet=
+AmbientCapabilities=
+LimitNOFILE=4096
+
+IPAddressDeny=any
+IPAddressAllow=localhost
+IPAddressAllow=10.62.91.2/32
+IPAddressAllow=10.62.91.3/32
+IPAddressAllow=172.23.0.0/16
+
+[Install]
+WantedBy=multi-user.target

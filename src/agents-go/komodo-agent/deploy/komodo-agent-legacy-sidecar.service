@@ -1,0 +1,23 @@
+[Unit]
+Description=CloudIFF Komodo legacy sidecar (127.0.0.1:18097)
+Documentation=file:/srv/cloudif/app-pointers/komodo-agent-current/CONTRACT.md
+After=network-online.target docker.service
+Wants=network-online.target docker.service
+# Never run the sidecar and the Python primary on the same SQLite.
+Conflicts=cloudif-komodo-agent.service
+Before=cloudif-komodo-agent.service
+
+[Service]
+Type=simple
+User=root
+Group=root
+WorkingDirectory=/srv/cloudif/app-pointers/komodo-agent-current
+EnvironmentFile=/etc/cloudif/komodo-agent-legacy.env
+ExecStart=/usr/bin/python3 /srv/cloudif/app-pointers/komodo-agent-current/cloudif-komodo-agent.py
+Restart=always
+RestartSec=3s
+TimeoutStopSec=210s
+KillSignal=SIGTERM
+
+[Install]
+WantedBy=multi-user.target

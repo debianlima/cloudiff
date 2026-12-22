@@ -1,0 +1,158 @@
+{
+  "format": "cloudiff-runtime-backfill/mapping-v1",
+  "source_schema": "legacy SQLite komodo-agent.db (v143/v144 runtime tables)",
+  "target_schema": "cloudiff_executor",
+  "tables": [
+    {
+      "name": "project_base_state",
+      "source_primary_key": ["project"],
+      "target_primary_key": ["project"],
+      "conflict_columns": ["project"],
+      "update_columns": [
+        "public_number", "workspace_container", "current_revision", "current_image",
+        "current_image_id", "runtime_template", "php_version", "updated_at", "updated_by"
+      ],
+      "columns": [
+        {"source": "project", "target": "project", "type": "text", "required": true},
+        {"source": "public_number", "target": "public_number", "type": "int", "required": true},
+        {"source": "workspace_container", "target": "workspace_container", "type": "text", "required": true},
+        {"source": "current_revision", "target": "current_revision", "type": "int", "required": false, "default": 0},
+        {"source": "current_image", "target": "current_image", "type": "text", "required": false, "default": ""},
+        {"source": "current_image_id", "target": "current_image_id", "type": "text", "required": false, "default": ""},
+        {"source": "runtime_template", "target": "runtime_template", "type": "text", "required": false, "default": ""},
+        {"source": "php_version", "target": "php_version", "type": "text", "required": false, "default": ""},
+        {"source": "updated_at", "target": "updated_at", "type": "text", "required": true},
+        {"source": "updated_by", "target": "updated_by", "type": "text", "required": false, "default": ""}
+      ],
+      "dropped_columns": []
+    },
+    {
+      "name": "project_base_revisions",
+      "source_primary_key": ["project", "revision"],
+      "target_primary_key": ["project", "revision"],
+      "conflict_columns": ["project", "revision"],
+      "update_columns": [
+        "image", "image_id", "runtime_template", "php_version", "created_at", "created_by"
+      ],
+      "columns": [
+        {"source": "project", "target": "project", "type": "text", "required": true},
+        {"source": "revision", "target": "revision", "type": "int", "required": true},
+        {"source": "image", "target": "image", "type": "text", "required": true},
+        {"source": "image_id", "target": "image_id", "type": "text", "required": true},
+        {"source": "runtime_template", "target": "runtime_template", "type": "text", "required": false, "default": ""},
+        {"source": "php_version", "target": "php_version", "type": "text", "required": false, "default": ""},
+        {"source": "created_at", "target": "created_at", "type": "text", "required": true},
+        {"source": "created_by", "target": "created_by", "type": "text", "required": false, "default": ""}
+      ],
+      "dropped_columns": []
+    },
+    {
+      "name": "project_preview_state",
+      "source_primary_key": ["project"],
+      "target_primary_key": ["project"],
+      "conflict_columns": ["project"],
+      "update_columns": [
+        "public_number", "generation", "container", "source_image", "source_image_id",
+        "startup_json", "workspace_path", "status", "git_sync_status", "git_sync_message",
+        "git_head", "environment_revision", "environment_digest", "updated_at", "updated_by",
+        "stack_id", "stack_name", "git_branch"
+      ],
+      "columns": [
+        {"source": "project", "target": "project", "type": "text", "required": true},
+        {"source": "public_number", "target": "public_number", "type": "int", "required": true},
+        {"source": "generation", "target": "generation", "type": "int", "required": false, "default": 1},
+        {"source": "container", "target": "container", "type": "text", "required": false, "default": ""},
+        {"source": "source_image", "target": "source_image", "type": "text", "required": false, "default": ""},
+        {"source": "source_image_id", "target": "source_image_id", "type": "text", "required": false, "default": ""},
+        {"source": "startup_json", "target": "startup_json", "type": "text", "required": false, "default": "{}"},
+        {"source": "workspace_path", "target": "workspace_path", "type": "text", "required": false, "default": ""},
+        {"source": "status", "target": "status", "type": "text", "required": false, "default": ""},
+        {"source": "git_sync_status", "target": "git_sync_status", "type": "text", "required": false, "default": "unknown"},
+        {"source": "git_sync_message", "target": "git_sync_message", "type": "text", "required": false, "default": ""},
+        {"source": "git_head", "target": "git_head", "type": "text", "required": false, "default": ""},
+        {"source": "environment_revision", "target": "environment_revision", "type": "int", "required": false, "default": 0},
+        {"source": "environment_digest", "target": "environment_digest", "type": "text", "required": false, "default": ""},
+        {"source": "updated_at", "target": "updated_at", "type": "text", "required": true},
+        {"source": "updated_by", "target": "updated_by", "type": "text", "required": false, "default": ""},
+        {"source": "stack_id", "target": "stack_id", "type": "text", "required": false, "default": ""},
+        {"source": "stack_name", "target": "stack_name", "type": "text", "required": false, "default": ""},
+        {"source": "git_branch", "target": "git_branch", "type": "text", "required": false, "default": ""}
+      ],
+      "dropped_columns": []
+    },
+    {
+      "name": "publication_runtimes",
+      "source_primary_key": ["project", "deploy_number"],
+      "target_primary_key": ["project", "public_number", "deploy_number"],
+      "conflict_columns": ["project", "public_number", "deploy_number"],
+      "update_columns": [
+        "stack_id", "stack_name", "container", "image", "image_id", "status",
+        "is_active", "created_at", "updated_at"
+      ],
+      "columns": [
+        {"source": "project", "target": "project", "type": "text", "required": true},
+        {"source": "public_number", "target": "public_number", "type": "int", "required": true},
+        {"source": "deploy_number", "target": "deploy_number", "type": "int", "required": true},
+        {"source": "stack_id", "target": "stack_id", "type": "text", "required": false, "default": ""},
+        {"source": "stack_name", "target": "stack_name", "type": "text", "required": false, "default": ""},
+        {"source": "container", "target": "container", "type": "text", "required": false, "default": ""},
+        {"source": "status", "target": "status", "type": "text", "required": false, "default": ""},
+        {"source": "is_active", "target": "is_active", "type": "int", "required": false, "default": 0},
+        {"source": "updated_at", "target": "updated_at", "type": "timestamp", "required": true},
+        {
+          "source": "updated_at", "target": "created_at", "type": "timestamp", "required": true,
+          "note": "derived: the legacy table has no created_at; updated_at is used as the best known age"
+        }
+      ],
+      "defaults": {"image": "", "image_id": ""},
+      "dropped_columns": [
+        {"name": "commit_sha", "reason": "no commit_sha column in 0003 publication_runtimes; not part of the target runtime key"}
+      ]
+    },
+    {
+      "name": "stage_production_releases",
+      "source_primary_key": ["project", "publication_number"],
+      "target_primary_key": ["project", "publication_number"],
+      "conflict_columns": ["project", "publication_number"],
+      "update_columns": [
+        "public_number", "candidate_number", "deploy_number", "image", "image_id", "container",
+        "status", "is_active", "created_at", "updated_at"
+      ],
+      "columns": [
+        {"source": "project", "target": "project", "type": "text", "required": true},
+        {"source": "public_number", "target": "public_number", "type": "int", "required": true},
+        {"source": "publication_number", "target": "publication_number", "type": "int", "required": true},
+        {"source": "candidate_number", "target": "candidate_number", "type": "int", "required": true},
+        {"source": "deploy_number", "target": "deploy_number", "type": "int", "required": true},
+        {"source": "image", "target": "image", "type": "text", "required": true},
+        {"source": "image_id", "target": "image_id", "type": "text", "required": true},
+        {"source": "container", "target": "container", "type": "text", "required": true},
+        {"source": "status", "target": "status", "type": "text", "required": false, "default": ""},
+        {"source": "is_active", "target": "is_active", "type": "int", "required": false, "default": 0},
+        {"source": "created_at", "target": "created_at", "type": "timestamp", "required": true},
+        {"source": "updated_at", "target": "updated_at", "type": "timestamp", "required": true}
+      ],
+      "dropped_columns": [
+        {"name": "environment_revision", "reason": "not present in 0003 stage_production_releases"},
+        {"name": "environment_digest", "reason": "not present in 0003 stage_production_releases"},
+        {"name": "created_by", "reason": "not present in 0003 stage_production_releases"}
+      ]
+    },
+    {
+      "name": "project_member_terminals",
+      "source_primary_key": ["project", "username", "stack_id"],
+      "target_primary_key": ["project", "username", "stack_id"],
+      "conflict_columns": ["project", "username", "stack_id"],
+      "update_columns": ["terminal", "target_json", "updated_at"],
+      "columns": [
+        {"source": "project", "target": "project", "type": "text", "required": true},
+        {"source": "username", "target": "username", "type": "text", "required": true},
+        {"source": "stack_id", "target": "stack_id", "type": "text", "required": true},
+        {"source": "terminal", "target": "terminal", "type": "text", "required": false, "default": ""},
+        {"source": "target_json", "target": "target_json", "type": "text", "required": false, "default": "{}"},
+        {"source": "updated_at", "target": "updated_at", "type": "timestamp", "required": true}
+      ],
+      "dropped_columns": []
+    }
+  ]
+}

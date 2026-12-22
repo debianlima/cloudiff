@@ -1,0 +1,176 @@
+{
+  "contract": "komodo-agent/1",
+  "description": "Five-wave strangler plan for the 30 routes that were 501 at baseline (36/66 implemented). Wave 1 is the read-only runtime surface implemented in this copy; waves 2-5 remain on the legacy sidecar until their gates pass.",
+  "legacy_source": {
+    "file": "cloudif-komodo-agent.py",
+    "sha256": "d368f978c3d70da0f6158a3be454b7f56256e28acfe7728ad875a75e202e6104",
+    "lines": 6681,
+    "note": "Reference copy used for Wave 1 line numbers (BLOCKED-CONTRACT.md cites release t074 with 6623 lines; handlers after ~4000 shift by ~15-20 lines)."
+  },
+  "ports": {
+    "legacy_production": 18098,
+    "legacy_sidecar": 18097,
+    "go_shadow": 18099
+  },
+  "waves": [
+    {
+      "id": 1,
+      "name": "read-only-runtime",
+      "status": "implemented-in-this-copy",
+      "goal": "Port the four read-only runtime status routes with publication auth, hostcmd docker probes and a minimal Wave1StateReader over sql/0003.",
+      "requires": [
+        "KOMODO_PUBLICATION_TOKEN",
+        "PostgreSQL with sql/0003_project_runtime_state.sql for base/preview/release rows (JSONL answers 503 runtime_state_unavailable)",
+        "docker CLI on PATH and /etc/komodo/stacks layout for runtime-info"
+      ],
+      "routes": [
+        {"name": "project_runtime_info", "method": "POST", "path": "/komodo/project/runtime-info", "auth": "publication", "effect": "read-only"},
+        {"name": "project_base_status", "method": "POST", "path": "/komodo/project/base/status", "auth": "publication", "effect": "read-only"},
+        {"name": "project_preview_status", "method": "POST", "path": "/komodo/project/preview/status", "auth": "publication", "effect": "read-only"},
+        {"name": "publication_release_status", "method": "POST", "path": "/komodo/publication/release/status", "auth": "publication", "effect": "read-only"}
+      ],
+      "shadow": {"fixture_mode": "generated", "expected_diffs": []},
+      "rollback": {
+        "kind": "binary-or-unit-swap",
+        "state_to_restore": "none: the four routes only read and never mutate state or containers",
+        "max_minutes": 5,
+        "steps": [
+          "Keep the previous Go binary and the legacy unit backup on the host before enabling the wave.",
+          "Stop cloudif-komodo-agent.service and restore the previous Go binary (36-route build) or the legacy unit.",
+          "systemctl daemon-reload && systemctl start cloudif-komodo-agent.service",
+          "Verify /health, /status and that the wave routes answer from the legacy process."
+        ]
+      }
+    },
+    {
+      "id": 2,
+      "name": "acl-and-terminals",
+      "status": "pending-legacy-sidecar",
+      "goal": "Move authz-sync, membership-reconcile and terminal allocation to native handlers after authz uses the official Komodo permission API.",
+      "requires": [
+        "KOMODO_PUBLICATION_TOKEN",
+        "Komodo permission API (UpdatePermissionOnTarget/ListUserTargetPermissions) instead of mongosh helper",
+        "PostgreSQL release/runtime tables",
+        "explicit lab approval for terminal creation/deletion"
+      ],
+      "routes": [
+        {"name": "project_authz_sync", "method": "POST", "path": "/komodo/project/authz-sync", "auth": "publication", "effect": "writes Authentik/Komodo ACL"},
+        {"name": "project_membership_reconcile", "method": "POST", "path": "/komodo/project/membership/reconcile", "auth": "publication", "effect": "writes Authentik/Komodo ACL"},
+        {"name": "project_preview_terminal", "method": "POST", "path": "/komodo/project/preview/terminal", "auth": "publication", "effect": "creates/deletes Komodo terminal"},
+        {"name": "project_stage_terminal", "method": "POST", "path": "/komodo/project/stage/terminal", "auth": "publication", "effect": "creates/deletes Komodo terminal"},
+        {"name": "project_terminal_ensure", "method": "POST", "path": "/komodo/project/terminal/ensure", "auth": "publication", "effect": "writes authz + creates terminal"}
+      ],
+      "shadow": {"fixture_mode": "tsv-required", "expected_diffs": []},
+      "rollback": {
+        "kind": "binary-swap-plus-inverse-calls",
+        "state_to_restore": "Delete terminals created by the Go wave via DeleteTerminal; re-run the legacy reconcile to restore ACLs if needed.",
+        "max_minutes": 10,
+        "steps": [
+          "Restore the previous Go binary or legacy unit so these five paths are served by the legacy process again.",
+          "List terminals created after the wave start and DeleteTerminal each one (audit trail in deployments).",
+          "Re-run project/membership/reconcile on the legacy process for projects touched during the wave.",
+          "Verify Komodo permissions for a sample project and confirm the sidecar owns SQLite."
+        ]
+      }
+    },
+    {
+      "id": 3,
+      "name": "base-and-preview-writers",
+      "status": "pending-legacy-sidecar",
+      "goal": "Port base/ensure, base/snapshot, preview/ensure, preview/recreate and preview/snapshot after the preview/base persistence and host Docker write paths exist.",
+      "requires": [
+        "PostgreSQL project_base_state/project_base_revisions/project_preview_state",
+        "DockerOps write surface (internal/dockerops or hostcmd write wrappers) with lab approval",
+        "read/write access to /etc/komodo/stacks and /srv/cloudif/stage-runtime",
+        "git sync + deterministic compose writer tested in lab"
+      ],
+      "routes": [
+        {"name": "project_base_ensure", "method": "POST", "path": "/komodo/project/base/ensure", "auth": "publication", "effect": "docker run/start + terminal"},
+        {"name": "project_base_snapshot", "method": "POST", "path": "/komodo/project/base/snapshot", "auth": "publication", "effect": "docker commit + DB rows"},
+        {"name": "project_preview_ensure", "method": "POST", "path": "/komodo/project/preview/ensure", "auth": "publication", "effect": "docker restart + runtime.env + DB rows"},
+        {"name": "project_preview_recreate", "method": "POST", "path": "/komodo/project/preview/recreate", "auth": "publication", "effect": "docker compose + CreateStack/UpdateStack/DeployStack"},
+        {"name": "project_preview_snapshot", "method": "POST", "path": "/komodo/project/preview/snapshot", "auth": "publication", "effect": "git commit-tree + docker diff/commit"}
+      ],
+      "shadow": {"fixture_mode": "tsv-required", "expected_diffs": []},
+      "rollback": {
+        "kind": "binary-swap-plus-lab-cleanup",
+        "state_to_restore": "Remove containers/images created by the Go wave in the lab (docker rm/rmi) and mark the new DB rows inactive; SQLite remains untouched.",
+        "max_minutes": 15,
+        "steps": [
+          "Restore the previous binary/legacy unit for these five routes.",
+          "In the lab, remove containers and base images tagged by the Go wave (docker rm/rmi); never touch pre-existing project volumes.",
+          "Keep the sql/0003 rows as audit evidence; if a legacy write needs to win, restore the row from the pre-wave dump.",
+          "Run the legacy preview/status and base/status and compare with the pre-wave snapshot."
+        ]
+      }
+    },
+    {
+      "id": 4,
+      "name": "ensure-destroy-rollback",
+      "status": "pending-legacy-sidecar",
+      "goal": "Port project ensure (3 paths), project rollback (3 paths), stack destroy and rollback-filecontents after the unit privilege model and authz API are redesigned.",
+      "requires": [
+        "Redesigned systemd unit (dedicated group / minimal ReadWritePaths or privileged helper)",
+        "no wildcard SQLite cleanup: explicit deletion by project",
+        "Komodo ListUpdates/GetUpdate polling instead of mongosh for rollback-filecontents",
+        "lab-only destructive rehearsal with backups"
+      ],
+      "routes": [
+        {"name": "project_ensure", "method": "POST", "path": "/komodo/project/ensure", "auth": "agent", "effect": "git remote, Komodo create/update, integrations row, host files"},
+        {"name": "project_ensure_alias", "method": "POST", "path": "/project/ensure", "auth": "agent", "effect": "same as project_ensure"},
+        {"name": "komodo_ensure_alias", "method": "POST", "path": "/komodo/ensure", "auth": "agent", "effect": "same as project_ensure"},
+        {"name": "project_rollback", "method": "POST", "path": "/komodo/project/rollback", "auth": "agent", "effect": "deletes stack dir + PROJECT_STATE + legacy rows"},
+        {"name": "project_rollback_alias", "method": "POST", "path": "/project/rollback", "auth": "agent", "effect": "same as project_rollback"},
+        {"name": "komodo_rollback_alias", "method": "POST", "path": "/komodo/rollback", "auth": "agent", "effect": "same as project_rollback"},
+        {"name": "stack_destroy", "method": "POST", "path": "/komodo/stack/destroy", "auth": "agent", "effect": "docker rm -f + Komodo DeleteStack/DeleteRepo + derived state"},
+        {"name": "stack_rollback_filecontents", "method": "POST", "path": "/komodo/stack/rollback-filecontents", "auth": "agent", "effect": "Forgejo contents + UpdateStack(file_contents) + DeployStack + ListUpdates poll"}
+      ],
+      "shadow": {"fixture_mode": "tsv-required", "expected_diffs": []},
+      "rollback": {
+        "kind": "binary-swap-plus-backup-restore",
+        "state_to_restore": "Destructive wave: restore host paths from backup, SQLite stays owned by legacy sidecar, Komodo stacks are not auto-recreated.",
+        "max_minutes": 30,
+        "steps": [
+          "Stop the Go wave before any destructive route is admitted; restore the previous binary/legacy unit.",
+          "Restore /etc/komodo/stacks and PROJECT_STATE from the pre-wave backup for projects touched.",
+          "Use the documented inverse only when the operator confirms (re-create stacks/repos via Komodo); never run the legacy wildcard SQLite delete.",
+          "Verify /health, /status, project commits and one read-only audit row per touched project."
+        ]
+      }
+    },
+    {
+      "id": 5,
+      "name": "publication-flows",
+      "status": "pending-legacy-sidecar",
+      "goal": "Decide between a permanent Python sidecar and the executor, or port the nine publication handlers with full lab release tests and image rollback.",
+      "requires": [
+        "product decision: permanent sidecar vs /cloudif/executor migration",
+        "stage_production_releases + publication_runtimes schema and backfill",
+        "lab release/activate/delete rehearsal with image preservation",
+        "publication token restricted to loopback/internal network"
+      ],
+      "routes": [
+        {"name": "publication_deploy", "method": "POST", "path": "/komodo/publication/deploy", "auth": "publication", "effect": "docker build/run + git + preview bridge + release rows"},
+        {"name": "publication_promote", "method": "POST", "path": "/komodo/publication/promote", "auth": "publication", "effect": "image promote + alias switch"},
+        {"name": "publication_reject", "method": "POST", "path": "/komodo/publication/reject", "auth": "publication", "effect": "delete candidate/release rows + docker cleanup"},
+        {"name": "publication_release", "method": "POST", "path": "/komodo/publication/release", "auth": "publication", "effect": "docker run/inspect + production release row"},
+        {"name": "publication_release_prepare", "method": "POST", "path": "/komodo/publication/release/prepare", "auth": "publication", "effect": "start/restart release container + health"},
+        {"name": "publication_release_activate", "method": "POST", "path": "/komodo/publication/release/activate", "auth": "publication", "effect": "network alias switch + is_active rows"},
+        {"name": "publication_release_delete", "method": "POST", "path": "/komodo/publication/release/delete", "auth": "publication", "effect": "docker rm -f release container + mark deleted"},
+        {"name": "publication_deactivate_legacy", "method": "POST", "path": "/komodo/publication/deactivate-legacy", "auth": "publication", "effect": "docker stop legacy container + deactivate rows"}
+      ],
+      "shadow": {"fixture_mode": "tsv-required", "expected_diffs": []},
+      "rollback": {
+        "kind": "binary-swap-plus-inverse-release",
+        "state_to_restore": "Re-activate the previous publication_number via the legacy release/activate; keep image IDs and environment digests recorded in the wave evidence.",
+        "max_minutes": 20,
+        "steps": [
+          "Restore the previous binary/legacy unit so publication routes are served by the legacy process.",
+          "Identify the previous active release per project from stage_production_releases/evidence and call legacy publication/release/activate for it.",
+          "Verify the cloudif-p<N>-active-web alias and healthy status with the legacy release/status route.",
+          "Do not delete release images until the rollback window closes."
+        ]
+      }
+    }
+  ]
+}

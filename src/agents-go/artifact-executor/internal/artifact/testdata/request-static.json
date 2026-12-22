@@ -1,0 +1,21 @@
+{
+  "job_id": "build_0123456789abcdef01234567",
+  "project_slug": "atalhos-cloudif-iff1860746",
+  "ref": "main",
+  "archive_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "config_revision": 3,
+  "config_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "toolchain_digest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+  "plan_digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+  "services": [
+    {
+      "name": "web",
+      "runtime": "static",
+      "path": "site",
+      "publish": "public"
+    }
+  ],
+  "trace_id": "trace-0001",
+  "toolchain": {},
+  "environment": "development"
+}

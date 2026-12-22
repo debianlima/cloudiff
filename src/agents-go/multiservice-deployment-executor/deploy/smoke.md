@@ -1,0 +1,4 @@
+-- Build from the module root:
+--   docker build -t cloudiff-exec-smoke:local -f deploy/Dockerfile.smoke dist
+-- Run (no docker CLI inside, so /readyz stays 503 by design):
+--   docker run --rm --tmpfs /tmp -p 127.0.0.1::18230 -e CLOUDIF_MULTISERVICE_DEPLOYMENT_EXECUTOR_TOKEN=smoke-token -e CLOUDIF_MULTISERVICE_DEPLOYMENT_EXECUTOR_HOST=0.0.0.0 -e CLOUDIF_MULTISERVICE_DEPLOYMENT_EXECUTOR_PORT=18230 -e CLOUDIF_MULTISERVICE_DEPLOYMENT_STATE_PATH=/tmp/state/state.json cloudiff-exec-smoke:local

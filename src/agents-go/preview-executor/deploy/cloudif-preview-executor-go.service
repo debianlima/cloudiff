@@ -1,0 +1,57 @@
+[Unit]
+Description=CloudIFF isolated preview executor (Go)
+Documentation=file:/opt/cloudiff/preview-executor/current/README.md
+# Replace the 2026-12-13 hard dependency (Requires=docker.service) that left
+# the executor dead after Docker started late. The process never opens the
+# Docker socket at boot: /readyz probes lazily, so a late daemon is recovered
+# without a restart. Wants+Restart covers the crash case.
+Wants=docker.service network-online.target
+After=docker.service network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+User=cloudif-preview
+Group=cloudif-preview
+SupplementaryGroups=docker
+EnvironmentFile=/etc/cloudif/preview-executor.env
+ExecStart=/opt/cloudiff/preview-executor/current/bin/preview-executor serve
+Restart=on-failure
+RestartSec=2s
+TimeoutStopSec=40s
+LimitNOFILE=4096
+UMask=0077
+
+# Hardening. The socket needs the docker group; the alternative is a
+# docker-socket-proxy, in which case SupplementaryGroups can be dropped.
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectHome=true
+ProtectSystem=strict
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+ProtectProc=invisible
+ProcSubset=pid
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+MemoryMax=64M
+TasksMax=64
+CapabilityBoundingSet=
+AmbientCapabilities=
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+ReadWritePaths=/var/lib/cloudif/preview-executor
+ReadOnlyPaths=/etc/cloudif/preview-executor.env -/run/docker.sock
+
+[Install]
+WantedBy=multi-user.target

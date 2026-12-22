@@ -1,0 +1,822 @@
+{
+ "generated_from": "taiga-reconciler.py v0.4.1",
+ "token": "contract-token",
+ "container": "taiga-contract-back",
+ "cases": [
+  {
+   "name": "health_no_auth",
+   "method": "GET",
+   "path": "/health",
+   "authorization": null,
+   "body": null,
+   "status": 200,
+   "content_type": "application/json",
+   "response": {
+    "ok": true,
+    "service": "cloudif-taiga-reconciler",
+    "version": "0.4.1"
+   }
+  },
+  {
+   "name": "health_with_query_no_auth",
+   "method": "GET",
+   "path": "/health?x=1",
+   "authorization": null,
+   "body": null,
+   "status": 200,
+   "content_type": "application/json",
+   "response": {
+    "ok": true,
+    "service": "cloudif-taiga-reconciler",
+    "version": "0.4.1"
+   }
+  },
+  {
+   "name": "summary_no_auth",
+   "method": "GET",
+   "path": "/v1/projects/demo/summary",
+   "authorization": null,
+   "body": null,
+   "status": 401,
+   "content_type": "application/json",
+   "response": {
+    "ok": false,
+    "error": "unauthorized"
+   }
+  },
+  {
+   "name": "summary_wrong_token",
+   "method": "GET",
+   "path": "/v1/projects/demo/summary",
+   "authorization": "Bearer wrong",
+   "body": null,
+   "status": 401,
+   "content_type": "application/json",
+   "response": {
+    "ok": false,
+    "error": "unauthorized"
+   }
+  },
+  {
+   "name": "summary_bad_scheme",
+   "method": "GET",
+   "path": "/v1/projects/demo/summary",
+   "authorization": "bearer contract-token",
+   "body": null,
+   "status": 401,
+   "content_type": "application/json",
+   "response": {
+    "ok": false,
+    "error": "unauthorized"
+   }
+  },
+  {
+   "name": "get_unknown_with_token",
+   "method": "GET",
+   "path": "/nope",
+   "authorization": "Bearer contract-token",
+   "body": null,
+   "status": 404,
+   "content_type": "application/json",
+   "response": {
+    "ok": false,
+    "error": "not_found"
+   }
+  },
+  {
+   "name": "post_unknown_with_token",
+   "method": "POST",
+   "path": "/nope",
+   "authorization": "Bearer contract-token",
+   "body": null,
+   "status": 404,
+   "content_type": "application/json",
+   "response": {
+    "ok": false,
+    "error": "not_found"
+   }
+  },
+  {
+   "name": "get_unknown_no_auth",
+   "method": "GET",
+   "path": "/nope",
+   "authorization": null,
+   "body": null,
+   "status": 401,
+   "content_type": "application/json",
+   "response": {
+    "ok": false,
+    "error": "unauthorized"
+   }
+  },
+  {
+   "name": "post_reconcile_no_auth_empty_body",
+   "method": "POST",
+   "path": "/v1/projects/demo/reconcile",
+   "authorization": null,
+   "body": null,
+   "status": 401,
+   "content_type": "application/json",
+   "response": {
+    "ok": false,
+    "error": "unauthorized"
+   }
+  },
+  {
+   "name": "put_unsupported_method",
+   "method": "PUT",
+   "path": "/v1/projects/demo/summary",
+   "authorization": null,
+   "body": null,
+   "status": 501,
+   "content_type": "text/html;charset=utf-8",
+   "response": null
+  },
+  {
+   "name": "summary_minimal",
+   "method": "GET",
+   "path": "/v1/projects/demo/summary",
+   "authorization": "Bearer contract-token",
+   "body": null,
+   "status": 200,
+   "content_type": "application/json",
+   "response": {
+    "counts": {
+     "members": 2,
+     "milestones": 1,
+     "milestones_closed": 0,
+     "tasks": 3,
+     "tasks_closed": 1,
+     "userstories": 2,
+     "userstories_closed": 1
+    },
+    "members": [],
+    "ok": true,
+    "project": {
+     "id": 7,
+     "name": "Projeto São <demo> & \"x\"",
+     "slug": "demo"
+    },
+    "secrets_exposed": false,
+    "subject": null,
+    "timeline": [
+     {
+      "actor": "alice",
+      "key": "task:1",
+      "ts": "2026-01-02T03:04:05Z",
+      "type": "tasks"
+     }
+    ]
+   }
+  },
+  {
+   "name": "summary_subject_include",
+   "method": "GET",
+   "path": "/v1/projects/demo/summary?subject=alice&include_members=1",
+   "authorization": "Bearer contract-token",
+   "body": null,
+   "status": 200,
+   "content_type": "application/json",
+   "response": {
+    "counts": {
+     "members": 2,
+     "milestones": 1,
+     "milestones_closed": 0,
+     "tasks": 3,
+     "tasks_closed": 1,
+     "userstories": 2,
+     "userstories_closed": 1
+    },
+    "members": [
+     {
+      "full_name": "Alice",
+      "history_events": 3,
+      "is_admin": false,
+      "last_activity": "2026-01-02T03:04:05Z",
+      "last_login": "2026-01-01T00:00:00Z",
+      "role": "Membro CloudIFF",
+      "stories_assigned": 1,
+      "stories_closed": 0,
+      "tasks_assigned": 2,
+      "tasks_closed": 1,
+      "username": "alice"
+     }
+    ],
+    "ok": true,
+    "project": {
+     "id": 7,
+     "name": "Projeto São <demo> & \"x\"",
+     "slug": "demo"
+    },
+    "secrets_exposed": false,
+    "subject": {
+     "history_events": 3,
+     "last_activity": "2026-01-02T03:04:05Z",
+     "last_login": "2026-01-01T00:00:00Z",
+     "stories_assigned": 1,
+     "stories_closed": 0,
+     "tasks_assigned": 2,
+     "tasks_closed": 1,
+     "username": "alice"
+    },
+    "timeline": [
+     {
+      "actor": "alice",
+      "key": "task:1",
+      "ts": "2026-01-02T03:04:05Z",
+      "type": "tasks"
+     }
+    ]
+   }
+  },
+  {
+   "name": "summary_subject_plus_yes",
+   "method": "GET",
+   "path": "/v1/projects/demo/summary?subject=+Alice+&include_members=YES",
+   "authorization": "Bearer contract-token",
+   "body": null,
+   "status": 200,
+   "content_type": "application/json",
+   "response": {
+    "counts": {
+     "members": 2,
+     "milestones": 1,
+     "milestones_closed": 0,
+     "tasks": 3,
+     "tasks_closed": 1,
+     "userstories": 2,
+     "userstories_closed": 1
+    },
+    "members": [
+     {
+      "full_name": "Alice",
+      "history_events": 3,
+      "is_admin": false,
+      "last_activity": "2026-01-02T03:04:05Z",
+      "last_login": "2026-01-01T00:00:00Z",
+      "role": "Membro CloudIFF",
+      "stories_assigned": 1,
+      "stories_closed": 0,
+      "tasks_assigned": 2,
+      "tasks_closed": 1,
+      "username": "alice"
+     }
+    ],
+    "ok": true,
+    "project": {
+     "id": 7,
+     "name": "Projeto São <demo> & \"x\"",
+     "slug": "demo"
+    },
+    "secrets_exposed": false,
+    "subject": {
+     "history_events": 3,
+     "last_activity": "2026-01-02T03:04:05Z",
+     "last_login": "2026-01-01T00:00:00Z",
+     "stories_assigned": 1,
+     "stories_closed": 0,
+     "tasks_assigned": 2,
+     "tasks_closed": 1,
+     "username": "alice"
+    },
+    "timeline": [
+     {
+      "actor": "alice",
+      "key": "task:1",
+      "ts": "2026-01-02T03:04:05Z",
+      "type": "tasks"
+     }
+    ]
+   }
+  },
+  {
+   "name": "summary_duplicate_subject_true",
+   "method": "GET",
+   "path": "/v1/projects/demo/summary?subject=%41lice&include_members=true&subject=second",
+   "authorization": "Bearer contract-token",
+   "body": null,
+   "status": 200,
+   "content_type": "application/json",
+   "response": {
+    "counts": {
+     "members": 2,
+     "milestones": 1,
+     "milestones_closed": 0,
+     "tasks": 3,
+     "tasks_closed": 1,
+     "userstories": 2,
+     "userstories_closed": 1
+    },
+    "members": [
+     {
+      "full_name": "Alice",
+      "history_events": 3,
+      "is_admin": false,
+      "last_activity": "2026-01-02T03:04:05Z",
+      "last_login": "2026-01-01T00:00:00Z",
+      "role": "Membro CloudIFF",
+      "stories_assigned": 1,
+      "stories_closed": 0,
+      "tasks_assigned": 2,
+      "tasks_closed": 1,
+      "username": "alice"
+     }
+    ],
+    "ok": true,
+    "project": {
+     "id": 7,
+     "name": "Projeto São <demo> & \"x\"",
+     "slug": "demo"
+    },
+    "secrets_exposed": false,
+    "subject": {
+     "history_events": 3,
+     "last_activity": "2026-01-02T03:04:05Z",
+     "last_login": "2026-01-01T00:00:00Z",
+     "stories_assigned": 1,
+     "stories_closed": 0,
+     "tasks_assigned": 2,
+     "tasks_closed": 1,
+     "username": "alice"
+    },
+    "timeline": [
+     {
+      "actor": "alice",
+      "key": "task:1",
+      "ts": "2026-01-02T03:04:05Z",
+      "type": "tasks"
+     }
+    ]
+   }
+  },
+  {
+   "name": "summary_blank_values",
+   "method": "GET",
+   "path": "/v1/projects/demo/summary?include_members=yes&subject=",
+   "authorization": "Bearer contract-token",
+   "body": null,
+   "status": 200,
+   "content_type": "application/json",
+   "response": {
+    "counts": {
+     "members": 2,
+     "milestones": 1,
+     "milestones_closed": 0,
+     "tasks": 3,
+     "tasks_closed": 1,
+     "userstories": 2,
+     "userstories_closed": 1
+    },
+    "members": [
+     {
+      "full_name": "Alice",
+      "history_events": 3,
+      "is_admin": false,
+      "last_activity": "2026-01-02T03:04:05Z",
+      "last_login": "2026-01-01T00:00:00Z",
+      "role": "Membro CloudIFF",
+      "stories_assigned": 1,
+      "stories_closed": 0,
+      "tasks_assigned": 2,
+      "tasks_closed": 1,
+      "username": "alice"
+     }
+    ],
+    "ok": true,
+    "project": {
+     "id": 7,
+     "name": "Projeto São <demo> & \"x\"",
+     "slug": "demo"
+    },
+    "secrets_exposed": false,
+    "subject": null,
+    "timeline": [
+     {
+      "actor": "alice",
+      "key": "task:1",
+      "ts": "2026-01-02T03:04:05Z",
+      "type": "tasks"
+     }
+    ]
+   }
+  },
+  {
+   "name": "summary_include_on_not_truthy",
+   "method": "GET",
+   "path": "/v1/projects/demo/summary?include_members=on&subject=bob",
+   "authorization": "Bearer contract-token",
+   "body": null,
+   "status": 200,
+   "content_type": "application/json",
+   "response": {
+    "counts": {
+     "members": 2,
+     "milestones": 1,
+     "milestones_closed": 0,
+     "tasks": 3,
+     "tasks_closed": 1,
+     "userstories": 2,
+     "userstories_closed": 1
+    },
+    "members": [],
+    "ok": true,
+    "project": {
+     "id": 7,
+     "name": "Projeto São <demo> & \"x\"",
+     "slug": "demo"
+    },
+    "secrets_exposed": false,
+    "subject": {
+     "history_events": 3,
+     "last_activity": "2026-01-02T03:04:05Z",
+     "last_login": "2026-01-01T00:00:00Z",
+     "stories_assigned": 1,
+     "stories_closed": 0,
+     "tasks_assigned": 2,
+     "tasks_closed": 1,
+     "username": "bob"
+    },
+    "timeline": [
+     {
+      "actor": "alice",
+      "key": "task:1",
+      "ts": "2026-01-02T03:04:05Z",
+      "type": "tasks"
+     }
+    ]
+   }
+  },
+  {
+   "name": "summary_invalid_subject",
+   "method": "GET",
+   "path": "/v1/projects/demo/summary?subject=bad%20subject",
+   "authorization": "Bearer contract-token",
+   "body": null,
+   "status": 502,
+   "content_type": "application/json",
+   "response": {
+    "ok": false,
+    "error": "invalid_subject"
+   }
+  },
+  {
+   "name": "summary_project_not_found",
+   "method": "GET",
+   "path": "/v1/projects/missing/summary",
+   "authorization": "Bearer contract-token",
+   "body": null,
+   "status": 404,
+   "content_type": "application/json",
+   "response": {
+    "error": "project_not_found",
+    "ok": false,
+    "secrets_exposed": false
+   }
+  },
+  {
+   "name": "summary_encoded_slash",
+   "method": "GET",
+   "path": "/v1/projects/demo%2Fextra/summary",
+   "authorization": "Bearer contract-token",
+   "body": null,
+   "status": 404,
+   "content_type": "application/json",
+   "response": {
+    "ok": false,
+    "error": "not_found"
+   }
+  },
+  {
+   "name": "summary_uppercase_slug",
+   "method": "GET",
+   "path": "/v1/projects/Demo/summary",
+   "authorization": "Bearer contract-token",
+   "body": null,
+   "status": 404,
+   "content_type": "application/json",
+   "response": {
+    "ok": false,
+    "error": "not_found"
+   }
+  },
+  {
+   "name": "grant_minimal",
+   "method": "POST",
+   "path": "/v1/projects/demo/access/grant",
+   "authorization": "Bearer contract-token",
+   "body": "{\"username\":\"Alice\"}",
+   "status": 200,
+   "content_type": "application/json",
+   "response": {
+    "created_membership": true,
+    "created_user": true,
+    "identity_pending": true,
+    "is_admin": true,
+    "ok": true,
+    "secrets_exposed": false,
+    "slug": "demo",
+    "taiga_username": "alice"
+   }
+  },
+  {
+   "name": "grant_unicode_full",
+   "method": "POST",
+   "path": "/v1/projects/demo/access/grant",
+   "authorization": "Bearer contract-token",
+   "body": "{\"username\":\" Bob \",\"email\":\" Bob@Example.COM \",\"full_name\":\" Bob São \"}",
+   "status": 200,
+   "content_type": "application/json",
+   "response": {
+    "created_membership": true,
+    "created_user": true,
+    "identity_pending": false,
+    "is_admin": true,
+    "ok": true,
+    "secrets_exposed": false,
+    "slug": "demo",
+    "taiga_username": "bob"
+   }
+  },
+  {
+   "name": "grant_invalid_username",
+   "method": "POST",
+   "path": "/v1/projects/demo/access/grant",
+   "authorization": "Bearer contract-token",
+   "body": "{\"username\":\"bad name\"}",
+   "status": 400,
+   "content_type": "application/json",
+   "response": {
+    "ok": false,
+    "error": "invalid_username"
+   }
+  },
+  {
+   "name": "grant_invalid_email",
+   "method": "POST",
+   "path": "/v1/projects/demo/access/grant",
+   "authorization": "Bearer contract-token",
+   "body": "{\"username\":\"alice\",\"email\":\"nope\"}",
+   "status": 400,
+   "content_type": "application/json",
+   "response": {
+    "ok": false,
+    "error": "invalid_email"
+   }
+  },
+  {
+   "name": "grant_nonobject_payload",
+   "method": "POST",
+   "path": "/v1/projects/demo/access/grant",
+   "authorization": "Bearer contract-token",
+   "body": "[]",
+   "status": 400,
+   "content_type": "application/json",
+   "response": {
+    "ok": false,
+    "error": "invalid_payload"
+   }
+  },
+  {
+   "name": "grant_invalid_json",
+   "method": "POST",
+   "path": "/v1/projects/demo/access/grant",
+   "authorization": "Bearer contract-token",
+   "body": "{",
+   "status": 400,
+   "content_type": "application/json",
+   "response": {
+    "ok": false,
+    "error": "invalid_json"
+   }
+  },
+  {
+   "name": "grant_missing_body",
+   "method": "POST",
+   "path": "/v1/projects/demo/access/grant",
+   "authorization": "Bearer contract-token",
+   "body": null,
+   "status": 413,
+   "content_type": "application/json",
+   "response": {
+    "ok": false,
+    "error": "invalid_size"
+   }
+  },
+  {
+   "name": "grant_project_not_found",
+   "method": "POST",
+   "path": "/v1/projects/missing/access/grant",
+   "authorization": "Bearer contract-token",
+   "body": "{\"username\":\"alice\"}",
+   "status": 404,
+   "content_type": "application/json",
+   "response": {
+    "error": "project_not_found",
+    "ok": false,
+    "secrets_exposed": false
+   }
+  },
+  {
+   "name": "delete_confirmation_mismatch",
+   "method": "POST",
+   "path": "/v1/projects/demo/delete",
+   "authorization": "Bearer contract-token",
+   "body": "{\"confirm_slug\":\"other\"}",
+   "status": 400,
+   "content_type": "application/json",
+   "response": {
+    "ok": false,
+    "error": "invalid_confirmation"
+   }
+  },
+  {
+   "name": "delete_ok",
+   "method": "POST",
+   "path": "/v1/projects/demo/delete",
+   "authorization": "Bearer contract-token",
+   "body": "{\"confirm_slug\":\"demo\"}",
+   "status": 200,
+   "content_type": "application/json",
+   "response": {
+    "global_users_deleted": 0,
+    "memberships_removed": 2,
+    "ok": true,
+    "project_deleted": true,
+    "project_id": 7,
+    "secrets_exposed": false,
+    "slug": "demo",
+    "status": "deleted"
+   }
+  },
+  {
+   "name": "delete_project_not_found_maps_502",
+   "method": "POST",
+   "path": "/v1/projects/missing/delete",
+   "authorization": "Bearer contract-token",
+   "body": "{\"confirm_slug\":\"missing\"}",
+   "status": 502,
+   "content_type": "application/json",
+   "response": {
+    "error": "project_not_found",
+    "ok": false,
+    "secrets_exposed": false
+   }
+  },
+  {
+   "name": "delete_invalid_json",
+   "method": "POST",
+   "path": "/v1/projects/demo/delete",
+   "authorization": "Bearer contract-token",
+   "body": "{",
+   "status": 400,
+   "content_type": "application/json",
+   "response": {
+    "ok": false,
+    "error": "invalid_json"
+   }
+  },
+  {
+   "name": "delete_missing_body",
+   "method": "POST",
+   "path": "/v1/projects/demo/delete",
+   "authorization": "Bearer contract-token",
+   "body": null,
+   "status": 413,
+   "content_type": "application/json",
+   "response": {
+    "ok": false,
+    "error": "invalid_size"
+   }
+  },
+  {
+   "name": "reconcile_minimal",
+   "method": "POST",
+   "path": "/v1/projects/demo/reconcile",
+   "authorization": "Bearer contract-token",
+   "body": "{}",
+   "status": 200,
+   "content_type": "application/json",
+   "response": {
+    "added": [],
+    "created_users": [],
+    "desired_count": 0,
+    "kept": [],
+    "ok": true,
+    "pending_identity": [],
+    "project_created": false,
+    "project_id": 7,
+    "removed": [],
+    "secrets_exposed": false,
+    "slug": "demo",
+    "status": "ready",
+    "unresolved": []
+   }
+  },
+  {
+   "name": "reconcile_full",
+   "method": "POST",
+   "path": "/v1/projects/demo/reconcile",
+   "authorization": "Bearer contract-token",
+   "body": "{\"name\": \"Projeto S\\u00e3o <x> & \\\"y\\\"\", \"description\": \"linha1\\nlinha2\", \"owner\": \" Alice \", \"desired_members\": [{\"username\": \" Alice \", \"email\": \" Alice@Example.COM \", \"full_name\": \" Alice Silva \", \"is_owner\": true}, {\"username\": \"bob\", \"email\": \"\", \"is_owner\": false}, {\"username\": \"bad name\", \"email\": \"x@y\"}, \"not-a-dict\"]}",
+   "status": 200,
+   "content_type": "application/json",
+   "response": {
+    "added": [
+     "alice",
+     "bob"
+    ],
+    "created_users": [],
+    "desired_count": 2,
+    "kept": [],
+    "ok": true,
+    "pending_identity": [
+     "bob"
+    ],
+    "project_created": false,
+    "project_id": 7,
+    "removed": [],
+    "secrets_exposed": false,
+    "slug": "demo",
+    "status": "ready",
+    "unresolved": []
+   }
+  },
+  {
+   "name": "reconcile_invalid_members",
+   "method": "POST",
+   "path": "/v1/projects/demo/reconcile",
+   "authorization": "Bearer contract-token",
+   "body": "{\"desired_members\":{\"a\":1}}",
+   "status": 502,
+   "content_type": "application/json",
+   "response": {
+    "ok": false,
+    "error": "invalid_members"
+   }
+  },
+  {
+   "name": "reconcile_invalid_json",
+   "method": "POST",
+   "path": "/v1/projects/demo/reconcile",
+   "authorization": "Bearer contract-token",
+   "body": "{",
+   "status": 400,
+   "content_type": "application/json",
+   "response": {
+    "ok": false,
+    "error": "invalid_json"
+   }
+  },
+  {
+   "name": "reconcile_missing_body",
+   "method": "POST",
+   "path": "/v1/projects/demo/reconcile",
+   "authorization": "Bearer contract-token",
+   "body": null,
+   "status": 413,
+   "content_type": "application/json",
+   "response": {
+    "ok": false,
+    "error": "invalid_size"
+   }
+  },
+  {
+   "name": "reconcile_slug_override",
+   "method": "POST",
+   "path": "/v1/projects/demo/reconcile",
+   "authorization": "Bearer contract-token",
+   "body": "{\"slug\":\"other\",\"desired_members\":[]}",
+   "status": 200,
+   "content_type": "application/json",
+   "response": {
+    "added": [],
+    "created_users": [],
+    "desired_count": 0,
+    "kept": [],
+    "ok": true,
+    "pending_identity": [],
+    "project_created": false,
+    "project_id": 7,
+    "removed": [],
+    "secrets_exposed": false,
+    "slug": "demo",
+    "status": "ready",
+    "unresolved": []
+   }
+  },
+  {
+   "name": "reconcile_project_not_found_maps_502",
+   "method": "POST",
+   "path": "/v1/projects/missing/reconcile",
+   "authorization": "Bearer contract-token",
+   "body": "{}",
+   "status": 502,
+   "content_type": "application/json",
+   "response": {
+    "error": "project_not_found",
+    "ok": false,
+    "secrets_exposed": false
+   }
+  }
+ ]
+}

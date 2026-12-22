@@ -1,0 +1,18 @@
+[Unit]
+Description=CloudIFF production public executor watchdog (read-only checks)
+After=network-online.target cloudif-production-public-executor.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/lib/cloudif/production-public-executor/watchdog.sh
+User=root
+Group=root
+# Report-only by default; add --restart to ExecStart only after an operator
+# decision. The watchdog reads /readyz, the public gateway and the Docker alias.
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+NoNewPrivileges=true
+ReadWritePaths=/run/cloudif-production-public
+RuntimeDirectory=cloudif-production-public
+RuntimeDirectoryMode=0750

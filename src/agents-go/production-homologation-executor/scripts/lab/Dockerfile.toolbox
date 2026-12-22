@@ -1,0 +1,7 @@
+# Toolbox used by scripts/lab-real-docker.sh: python3 + docker CLI + jq +
+# sqlite + curl + the Go binary under test and the legacy Python executor.
+FROM alpine:3.20
+RUN apk add --no-cache python3 docker-cli curl jq sqlite
+COPY bin/phe /usr/local/bin/phe
+COPY legacy/cloudif-production-homologation-executor.py /opt/legacy/executor.py
+ENTRYPOINT ["sleep", "infinity"]

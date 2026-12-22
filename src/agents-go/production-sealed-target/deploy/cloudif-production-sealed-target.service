@@ -1,0 +1,61 @@
+# CloudIFF sealed production target (Go) — unidade de produção.
+#
+# Install: CUTOVER.md §4.3. Não aplicada por este workspace.
+#
+# Duas decisões explícitas, ambas do MIGRATION.md §4:
+#   * User=cloudif-sealed exige que o state.json (hoje root) seja legível por
+#     esse usuário. Se não for, troque para User=root e registre a exceção no
+#     log da janela (CUTOVER.md §3.1/§11). O dono do arquivo não muda aqui.
+#   * Environment=GOMAXPROCS=2 limita threads/GC e mantém o RSS sob o teto de
+#     12 MB do ADR quando o host tem muitos núcleos (medido: 10,9 MB com pin
+#     contra 12,3 MB sem pin, 400 requisições / 16 workers).
+#
+# As quatro linhas de IPAddressDeny/IPAddressAllow são o controle de acesso real
+# (o serviço não tem autenticação). Elas também existem no drop-in
+# cloudif-production-sealed-target.service.d/network.conf, preservado no host.
+# Não instalar esta unidade sem elas.
+
+[Unit]
+Description=CloudIFF sealed production target (Go)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=cloudif-sealed
+Group=cloudif-sealed
+ExecStart=/opt/cloudiff-v2/sealed-target/current/cloudif-production-sealed-target \
+  -addr=10.62.91.2:18218 \
+  -state-file=/var/lib/cloudif/production-sealed-target/state.json
+Restart=on-failure
+RestartSec=2s
+TimeoutStopSec=35s
+Environment=GOMAXPROCS=2
+
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictAddressFamilies=AF_INET AF_INET6
+RestrictNamespaces=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+ReadOnlyPaths=/var/lib/cloudif/production-sealed-target/state.json
+
+IPAddressDeny=any
+IPAddressAllow=localhost
+IPAddressAllow=10.62.91.2/32
+IPAddressAllow=10.62.91.3/32
+IPAddressAllow=172.23.0.0/16
+
+MemoryMax=32M
+TasksMax=16
+LimitNOFILE=256
