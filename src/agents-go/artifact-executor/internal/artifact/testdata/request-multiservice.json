@@ -1,0 +1,53 @@
+{
+  "job_id": "build_89abcdef0123456789abcdef",
+  "project_slug": "primeiros-passos-cloudif-iff1860746",
+  "ref": "release/1.2.3",
+  "archive_sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+  "config_revision": 7,
+  "config_digest": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+  "toolchain_digest": "0000000000000000000000000000000000000000000000000000000000000000",
+  "plan_digest": "1111111111111111111111111111111111111111111111111111111111111111",
+  "trace_id": "trace-0002",
+  "environment": "homologation",
+  "toolchain": {},
+  "services": [
+    {
+      "name": "web",
+      "runtime": "static",
+      "path": "web",
+      "publish": "dist",
+      "excludePaths": [
+        "node_modules"
+      ]
+    },
+    {
+      "name": "docs",
+      "runtime": "static",
+      "path": "docs",
+      "publish": "public"
+    }
+  ],
+  "effectiveEnvironment": {
+    "secretValuesIncluded": false,
+    "buildEnvironmentDigest": "2222222222222222222222222222222222222222222222222222222222222222",
+    "runtimeEnvironmentDigest": "3333333333333333333333333333333333333333333333333333333333333333",
+    "environmentDigest": "4444444444444444444444444444444444444444444444444444444444444444",
+    "publicBuildEnvironment": {
+      "web": {
+        "API_URL": "https://api.example",
+        "DEBUG": false
+      }
+    },
+    "publicRuntimeEnvironment": {
+      "web": {
+        "APP_NAME": "CloudIFF"
+      }
+    },
+    "secretBuildReferences": {},
+    "secretRuntimeReferences": {
+      "web": {
+        "DB": "vault://kv/cloudiff/db"
+      }
+    }
+  }
+}

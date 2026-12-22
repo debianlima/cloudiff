@@ -1,0 +1,17 @@
+# Rootless, read-only fixture image for the Linux/Docker gates.
+#
+# Build (from a directory that contains the statically linked canary binary):
+#   CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags '-s -w -X main.body=v1' \
+#     -o /tmp/canary-ctx/canary-server ./deploy/testdata/canary
+#   docker build -f deploy/testdata/Dockerfile.canary -t cloudiff-canary-fixture:v1 /tmp/canary-ctx
+#
+# `scratch` + a numeric USER reproduces the production image property the
+# executor's image_not_rootless gate depends on: Config.User must be 65532:65532.
+# The root filesystem is read-only at runtime (enforced by the executor's
+# HostConfig), which is why the workload must not need a shell or /etc.
+FROM scratch
+ARG BIN=canary-server
+COPY ${BIN} /canary-server
+USER 65532:65532
+EXPOSE 8080
+ENTRYPOINT ["/canary-server"]

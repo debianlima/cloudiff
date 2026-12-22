@@ -1,0 +1,221 @@
+{
+ "clients": {
+  "": "browser",
+  "Android 14": "mobile",
+  "Googlebot/2.1": "bot",
+  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/160": "browser",
+  "Mozilla/5.0 (iPhone) Mobile": "mobile",
+  "PostmanRuntime/7.36": "api",
+  "SomeCrawler": "bot",
+  "Wget/1.21": "api",
+  "Yahoo! Slurp": "bot",
+  "curl/8.23.0": "api",
+  "iPad": "mobile",
+  "insomnia/9.0": "api",
+  "python-urllib/3.13": "api",
+  "random-agent": "browser",
+  "spider": "bot"
+ },
+ "ips": {
+  "": "unknown",
+  " 10.0.0.1": "unknown",
+  "0.0.0.1": "internal",
+  "10.0.0.1": "internal",
+  "100.64.0.1": "public",
+  "100::1": "internal",
+  "127.0.0.1": "internal",
+  "169.254.1.1": "internal",
+  "172.16.0.1": "internal",
+  "192.0.0.1": "internal",
+  "192.0.0.170": "internal",
+  "192.0.2.1": "internal",
+  "192.168.1.1": "internal",
+  "192.88.99.1": "public",
+  "198.18.0.1": "internal",
+  "198.51.100.1": "internal",
+  "2001::1": "internal",
+  "2001:db8::1": "internal",
+  "2002::1": "internal",
+  "203.0.113.1": "internal",
+  "240.0.0.1": "internal",
+  "255.255.255.255": "internal",
+  "3fff::1": "internal",
+  "64:ff9b:1::1": "internal",
+  "64:ff9b::1": "public",
+  "8.8.8.8": "public",
+  "::1": "internal",
+  "::ffff:10.0.0.1": "internal",
+  "::ffff:8.8.8.8": "public",
+  "fc00::1": "internal",
+  "fe80::1": "internal",
+  "not-an-ip": "unknown"
+ },
+ "lines": [
+  {
+   "expected": {
+    "bytes": 10314,
+    "client_class": "browser",
+    "day": "2026-12-21",
+    "host": "1025.cloudiff.duckdns.org",
+    "last_seen": "2026-12-21T02:15:18Z",
+    "route": "/sw.js",
+    "source": "internal",
+    "status_class": "2xx",
+    "ts": "2026-12-21T02:15:18Z",
+    "visitor": "440f1c21f6ae8297e125d62d64f76055"
+   },
+   "line": "[21/Dec/2026:02:15:18 +0000] - 200 200 - GET https 1025.cloudiff.duckdns.org \"/sw.js\" [Client 10.62.91.25] [Length 10314] [Gzip -] [Sent-to ] \"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/160.0.0.0 Safari/537.36\" \"https://1025.cloudiff.duckdns.org/sw.js\"",
+   "match": true
+  },
+  {
+   "expected": {
+    "bytes": 512,
+    "client_class": "bot",
+    "day": "2026-12-20",
+    "host": "cloudiff.duckdns.org",
+    "last_seen": "2026-12-20T10:00:00Z",
+    "route": "/cloudiff/portal/assets",
+    "source": "public",
+    "status_class": "2xx",
+    "ts": "2026-12-20T10:00:00Z",
+    "visitor": "d45a2d59dd81443672b00a9deac86b77"
+   },
+   "line": "[20/Dec/2026:10:00:00 +0000] - 404 200 - GET https Cloudiff.DuckDNS.org \"/cloudiff/portal/assets/app.js?v=1\" [Client 8.8.8.8] [Length 512] [Gzip 2.0] [Sent-to 10.62.92.7] \"Googlebot/2.1 (+http://www.google.com/bot.html)\" \"-\"",
+   "match": true
+  },
+  {
+   "expected": {
+    "bytes": 0,
+    "client_class": "api",
+    "day": "2026-12-20",
+    "host": "aluno.cloudiff.duckdns.org",
+    "last_seen": "2026-12-20T20:02:43Z",
+    "route": "/",
+    "source": "internal",
+    "status_class": "4xx",
+    "ts": "2026-12-20T20:02:43Z",
+    "visitor": "859c32574b62bd90bfff3be40aa23e35"
+   },
+   "line": "[20/Dec/2026:20:02:43 +0000] - - 499 - GET https aluno.cloudiff.duckdns.org \"/\" [Client 192.168.1.10] [Length 0] [Gzip -] [Sent-to ] \"curl/8.23.0\" \"-\"",
+   "match": true
+  },
+  {
+   "expected": {
+    "bytes": 0,
+    "client_class": "mobile",
+    "day": "2026-12-21",
+    "host": "example.org",
+    "last_seen": "2026-12-21T02:16:52Z",
+    "route": "/project/abc/deploy",
+    "source": "internal",
+    "status_class": "3xx",
+    "ts": "2026-12-21T02:16:52Z",
+    "visitor": "af0d914ddabd28364c44e01a1c5cce19"
+   },
+   "line": "[21/Dec/2026:02:16:52 +0000] - 301 301 - GET https example.org \"/project/abc/deploy?x=1\" [Client 2001:db8::1] [Length 0] [Gzip -] [Sent-to ] \"Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) Mobile/15E148\" \"-\"",
+   "match": true
+  },
+  {
+   "expected": {
+    "bytes": 0,
+    "client_class": "api",
+    "day": "2026-12-21",
+    "host": "pghd-auth.cloudiff.duckdns.org",
+    "last_seen": "2026-12-21T00:42:36Z",
+    "route": "/",
+    "source": "unknown",
+    "status_class": "3xx",
+    "ts": "2026-12-21T00:42:36Z",
+    "visitor": "6f7200633e991594b8b3d939a1e1eb90"
+   },
+   "line": "[21/Dec/2026:00:42:36 +0000] - 302 302 - GET https pghd-auth.cloudiff.duckdns.org \"/\" [Client not-an-ip] [Length 0] [Gzip -] [Sent-to 10.62.91.24] \"python-urllib/3.13\" \"-\"",
+   "match": true
+  },
+  {
+   "expected": {
+    "bytes": 1234567890123,
+    "client_class": "api",
+    "day": "2026-12-21",
+    "host": "weird.example",
+    "last_seen": "2026-12-21T02:16:52Z",
+    "route": "/api",
+    "source": "public",
+    "status_class": "unknown",
+    "ts": "2026-12-21T02:16:52Z",
+    "visitor": "2dfb0d357c0702cab8cca580ecdf70b5"
+   },
+   "line": "[21/Dec/2026:02:16:52 +0000] - - - - GET https weird.example \"/api/rest/v2/items/9\" [Client 100.64.0.1] [Length 1234567890123] [Gzip -] [Sent-to ] \"Wget/1.21\" \"-\"",
+   "match": true
+  },
+  {
+   "expected": {
+    "bytes": 9,
+    "client_class": "mobile",
+    "day": "2026-01-01",
+    "host": "api.example.org",
+    "last_seen": "2026-01-01T00:00:00Z",
+    "route": "/rest",
+    "source": "internal",
+    "status_class": "5xx",
+    "ts": "2026-01-01T00:00:00Z",
+    "visitor": "fea14f1e886b356b16b619727ad9689b"
+   },
+   "line": "[01/Jan/2026:00:00:00 +0000] - 500 503 - POST https api.example.org \"/rest/v1/x\" [Client 172.16.5.4] [Length 9] [Gzip -] [Sent-to ] \"Mozilla/5.0 (iPad; CPU OS 17_0 like Mac OS X)\" \"-\"",
+   "match": true
+  },
+  {
+   "line": "not a log line at all",
+   "match": false
+  },
+  {
+   "line": "",
+   "match": false
+  }
+ ],
+ "routes": {
+  "": "/",
+  "/": "/",
+  "//double//slash/a": "/double",
+  "/api": "/api",
+  "/api/": "/api",
+  "/api/v1/x": "/api",
+  "/auth?x=1": "/auth",
+  "/cloudif/a/b/c/d": "/cloudif/a/b",
+  "/cloudiff": "/cloudiff",
+  "/cloudiff/": "/cloudiff",
+  "/cloudiff/portal/assets/app.js?x=1": "/cloudiff/portal/assets",
+  "/functions/abc": "/functions",
+  "/git/org/repo": "/git/org/repo",
+  "/project/abc": "/project/abc",
+  "/project/abc/deploy": "/project/abc/deploy",
+  "/realtime/ws": "/realtime",
+  "/rest/v1/x": "/rest",
+  "/storage/bucket/key": "/storage",
+  "/supabase/rest/v1/t": "/supabase/rest/v1",
+  "/unknown/x/y": "/unknown",
+  "?q=1": "/"
+ },
+ "ts": {
+  "01/Jan/2026:00:00:00 +0000": "2026-01-01T00:00:00Z",
+  "21/Dec/2026:02:15:18": "2026-12-21T02:15:18Z",
+  "21/Dec/2026:02:15:18 +0000": "2026-12-21T02:15:18Z",
+  "31/Dec/2026:23:59:59 -0300": "2026-12-31T23:59:59Z"
+ },
+ "visitors": [
+  {
+   "day": "2026-12-21",
+   "hash": "440f1c21f6ae8297e125d62d64f76055",
+   "ip": "10.62.91.25"
+  },
+  {
+   "day": "2026-12-21",
+   "hash": "c65982da0460ecc96d9c673b98892ebf",
+   "ip": "8.8.8.8"
+  },
+  {
+   "day": "2026-01-01",
+   "hash": "fd053b2dd413f53445b921e397d88402",
+   "ip": "2001:db8::1"
+  }
+ ]
+}

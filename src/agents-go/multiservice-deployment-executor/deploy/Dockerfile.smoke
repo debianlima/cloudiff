@@ -1,0 +1,3 @@
+FROM scratch
+COPY multiservice-deployment-executor /executor
+ENTRYPOINT ["/executor"]

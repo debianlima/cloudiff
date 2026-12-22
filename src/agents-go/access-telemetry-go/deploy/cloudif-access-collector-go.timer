@@ -1,0 +1,10 @@
+[Unit]
+Description=CloudIF incremental proxy access collector timer (Go)
+
+[Timer]
+OnCalendar=*:0/15
+Persistent=true
+Unit=cloudif-access-collector-go.service
+
+[Install]
+WantedBy=timers.target

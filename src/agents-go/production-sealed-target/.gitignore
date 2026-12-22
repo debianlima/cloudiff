@@ -1,0 +1,8 @@
+# Build artifacts
+dist/
+*.exe
+
+# Test and tool output
+*.test
+*.out
+coverage.*
