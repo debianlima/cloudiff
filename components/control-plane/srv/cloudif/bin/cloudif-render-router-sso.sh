@@ -155,6 +155,14 @@ for tenant, port, basic in tenants:
 L.append("}")
 L.append("")
 
+# CloudIFF: preservar Authorization do cliente nas APIs publicas de todos os tenants
+L.append("map $cloudif_effective_tenant $cloudif_api_auth_header {")
+L.append("    default $cloudif_basic_auth_header;")
+for tenant, port, basic in tenants:
+    L.append(f"    {tenant} $http_authorization;")
+L.append("}")
+L.append("")
+
 L.append("server {")
 L.append(f"    listen {ROUTER_IP}:{ROUTER_PORT};")
 L.append(f"    server_name {HOST} *.{HOST};")
@@ -334,6 +342,7 @@ L.append("    }")
 L.append("")
 
 # APIs/Assets absolutos, agora funcionam nativamente por subdomínio.
+API_AUTH_LOCATIONS = {"/auth/v1/", "/rest/v1/", "/storage/v1/", "/realtime/v1/", "/functions/v1/"}
 for loc in [
     "/api/",
     "/_next/",
@@ -360,7 +369,8 @@ for loc in [
     L.append("        proxy_set_header X-Real-IP $remote_addr;")
     L.append("        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;")
     L.append("        proxy_set_header X-Forwarded-Proto https;")
-    L.append("        proxy_set_header Authorization $cloudif_basic_auth_header;")
+    auth_header = "$cloudif_api_auth_header" if loc in API_AUTH_LOCATIONS else "$cloudif_basic_auth_header"
+    L.append(f"        proxy_set_header Authorization {auth_header};")
     L.append(f"        proxy_pass http://{ROUTER_IP}:$cloudif_kong_port;")
     L.append("    }")
     L.append("")
