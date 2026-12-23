@@ -14,6 +14,13 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
+try:
+    from cloudif_roles import ROLE_RANK, normalize_role, role_rank
+except ModuleNotFoundError:  # carregamento por caminho absoluto, sem /srv/cloudif/lib no sys.path
+    import sys
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from cloudif_roles import ROLE_RANK, normalize_role, role_rank
+
 def _env_file_value(path:str,key:str)->str:
     try:
         for raw in Path(path).read_text(encoding='utf-8',errors='strict').splitlines():
@@ -27,11 +34,11 @@ def _env_file_value(path:str,key:str)->str:
 
 
 CONTROL_DB=Path(os.environ.get('CLOUDIF_PROJECT_SNAPSHOT_DB','/var/lib/cloudif/control-plane/control-plane.db'))
+PORTAL_DB=Path(os.environ.get('CLOUDIF_PORTAL_DB','/var/lib/cloudif/portal/cloudif-portal.db'))
 CONFIG_URL=os.environ.get('CLOUDIF_PROJECT_CONFIG_URL','http://127.0.0.1:18219').rstrip('/')
 CONFIG_TOKEN=os.environ.get('CLOUDIF_PROJECT_CONFIG_TOKEN','') or _env_file_value('/etc/cloudif/project-config-controller.env','CLOUDIF_PROJECT_CONFIG_TOKEN')
 APPROVAL_URL=os.environ.get('CLOUDIF_APPROVAL_URL','http://127.0.0.1:18204').rstrip('/')
 APPROVAL_TOKEN=os.environ.get('CLOUDIF_APPROVAL_TOKEN','') or _env_file_value('/etc/cloudif/approval-service.env','CLOUDIF_APPROVAL_TOKEN')
-ROLE_RANK={'none':0,'viewer':10,'member':40,'developer':60,'editor':65,'maintainer':80,'admin':90,'administrator':90,'owner':100}
 GLOBAL_GROUPS={'cloudif-tenants-admin','cloudif-professor'}
 
 
@@ -54,17 +61,47 @@ def _control_project(slug:str)->tuple[dict[str,Any],list[dict[str,Any]]]:
     connection.close();return dict(project),acl
 
 
-def authorization(slug:str,username:str,groups:list[str]|set[str])->dict[str,Any]:
-    project,acl=_control_project(slug);user=str(username or '').strip().casefold();group_set={str(item).strip().casefold() for item in groups if str(item).strip()}
+def _portal_project(slug:str)->tuple[dict[str,Any],list[dict[str,Any]]]:
+    connection=sqlite3.connect(f'file:{PORTAL_DB}?mode=ro',uri=True,timeout=20);connection.row_factory=sqlite3.Row
+    try:
+        project=connection.execute('select slug,name,owner,tenant,status from projects where slug=?',(slug,)).fetchone()
+        if not project:raise LookupError('project_not_found')
+        acl=[dict(row) for row in connection.execute('select subject_type,subject,role from project_acl where slug=?',(slug,)).fetchall()]
+    finally:
+        connection.close()
+    return dict(project),acl
+
+
+def _authorization_roles(project:dict[str,Any],acl:list[dict[str,Any]],user:str,group_set:set[str])->tuple[str,str]:
+    if group_set.intersection(GLOBAL_GROUPS):return 'administrator','global_group'
+    if user==str(project.get('owner') or '').strip().casefold():return 'owner','owner'
     role='none';reason='no_access'
-    if group_set.intersection(GLOBAL_GROUPS):role='administrator';reason='global_group'
-    elif user==str(project.get('owner') or '').strip().casefold():role='owner';reason='owner'
+    for item in acl:
+        kind=str(item.get('subject_type') or '').casefold();subject=str(item.get('subject') or '').strip().casefold()
+        raw=str(item.get('role') or 'viewer').strip().casefold() or 'viewer';candidate=normalize_role(raw) or raw
+        matched=(kind=='user' and subject==user) or (kind=='group' and subject in group_set)
+        if matched and role_rank(candidate)>role_rank(role):role=candidate;reason='acl'
+    return role,reason
+
+
+def authorization(slug:str,username:str,groups:list[str]|set[str])->dict[str,Any]:
+    """Decide leitura/escrita pelo role da FONTE (portal/cloudif-portal.db).
+
+    A projeção do control-plane.db só entra quando o projeto ou a ACL não existem
+    na fonte: ela guarda papéis antigos (viewer) e não pode prevalecer.
+    """
+    user=str(username or '').strip().casefold();group_set={str(item).strip().casefold() for item in groups if str(item).strip()}
+    try:
+        project,acl=_portal_project(slug)
+    except (LookupError,sqlite3.Error):
+        project,acl=_control_project(slug)
     else:
-        for item in acl:
-            kind=str(item.get('subject_type') or '').casefold();subject=str(item.get('subject') or '').strip().casefold();candidate=str(item.get('role') or 'viewer').casefold()
-            matched=(kind=='user' and subject==user) or (kind=='group' and subject in group_set)
-            if matched and ROLE_RANK.get(candidate,0)>ROLE_RANK.get(role,0):role=candidate;reason='acl'
-    return {'project':project,'role':role,'rank':ROLE_RANK.get(role,0),'canRead':ROLE_RANK.get(role,0)>=10,'canWrite':ROLE_RANK.get(role,0)>=60,'reason':reason}
+        if not acl:
+            try:_,acl=_control_project(slug)
+            except (LookupError,sqlite3.Error):acl=[]
+    role,reason=_authorization_roles(project,acl,user,group_set)
+    rank=role_rank(role)
+    return {'project':project,'role':role,'rank':rank,'canRead':rank>=10,'canWrite':rank>=60,'reason':reason}
 
 
 def _config_path(slug:str,suffix:str='',query:dict[str,Any]|None=None)->str:

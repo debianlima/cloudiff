@@ -23,7 +23,7 @@ def _komodo_agent_config():
     url = (
         env1.get("KOMODO_AGENT_URL")
         or env2.get("KOMODO_AGENT_URL")
-        or "http://10.62.91.2:18098"
+        or "http://10.62.91.26:18098"
     ).rstrip("/")
     token = env1.get("KOMODO_AGENT_TOKEN") or env2.get("KOMODO_AGENT_TOKEN") or ""
     return url, token

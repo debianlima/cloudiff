@@ -46,16 +46,20 @@
     const data = await response.json().catch(() => ({ ok: false, error: { message: 'Resposta inválida da plataforma.' } }));
     if (!response.ok || !data.ok) {
       const error = data.error || {};
-      throw new Error(String(error.message || error.code || data.message || 'Operação indisponível.'));
+      const failure = new Error(String(error.message || error.code || data.message || 'Operação indisponível.'));
+      failure.code = String(error.code || '');
+      failure.status = Number(response.status || 0);
+      throw failure;
     }
     return data;
   }
 
-  function post(operation, payload = {}) {
+  function post(operation, payload = {}, options = {}) {
     return call(apiBase() + '/' + operation, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': model.csrf },
-      body: JSON.stringify(payload)
+      body: JSON.stringify(payload),
+      ...options
     });
   }
 
@@ -116,18 +120,61 @@
     if (!job) return '';
     const labels = {
       homologation_candidate: 'Preparando Homologação',
-      production_release: 'Publicando em Produção'
+      production_release: 'Publicando em Produção',
+      history_prepare: 'Preparando versão histórica'
     };
     if (job.status === 'failed') {
       return `<div class="release-note"><strong>Falha na última operação.</strong><span>${esc(job.message || 'A operação não foi concluída.')}</span></div>`;
     }
     if (!['queued', 'running'].includes(job.status)) return '';
+    const position = Math.max(0, Number(job.queuePosition || 0));
+    const queueLabel = job.status === 'queued' && position > 0 ? `Posição ${position} na fila global` : '';
+    if (job.operation === 'history_prepare') {
+      const queueStatus = queueLabel || 'Preparando versão histórica';
+      return `<div class="release-job" role="status" aria-live="polite"><div class="release-job-head"><strong>${esc(labels[job.operation])}</strong><span>${esc(queueStatus)}</span></div><span>${esc(job.message || 'Aguardando preparo…')}</span><progress aria-label="${esc(queueStatus)}"></progress></div>`;
+    }
     const percent = jobProgressPercent(job);
-    return `<div class="release-job"><div class="release-job-head"><strong>${esc(labels[job.operation] || 'Operação em andamento')}</strong><span class="release-job-percent">${percent}%</span></div><span>${esc(job.message || 'Processando…')}</span><progress max="100" value="${percent}" aria-label="Progresso ${percent}%"></progress></div>`;
+    const headRight = queueLabel
+      ? `<span class="release-job-queue">${esc(queueLabel)}</span>`
+      : `<span class="release-job-percent">${percent}%</span>`;
+    const progressBar = queueLabel
+      ? `<progress aria-label="${esc(queueLabel)}"></progress>`
+      : `<progress max="100" value="${percent}" aria-label="Progresso ${percent}%"></progress>`;
+    return `<div class="release-job" role="status" aria-live="polite"><div class="release-job-head"><strong>${esc(labels[job.operation] || 'Operação em andamento')}</strong>${headRight}</div><span>${esc(job.message || 'Processando…')}</span>${progressBar}</div>`;
   }
 
   function stageIntro(code, title, text, badge, badgeClass = '') {
     return `<div class="release-stage-head"><div><span class="release-kicker">${esc(code)}</span><h3>${esc(title)}</h3><p>${esc(text)}</p></div><span class="release-badge ${badgeClass}">${esc(badge)}</span></div>`;
+  }
+
+  function previewErrorHtml() {
+    if (!model.previewError) return '';
+    return `<div class="release-note"><strong>Preview ainda não ficou pronto.</strong><span>${esc(model.previewError)}</span></div>`;
+  }
+
+  function commitLabel(value) {
+    const sha = String(value || '').trim();
+    return /^[0-9a-f]{7,40}$/i.test(sha) ? sha.slice(0, 12) : '';
+  }
+
+  function standardReleaseHtml() {
+    const data = model.data || {};
+    const preview = data.preview || {};
+    const git = preview.git || {};
+    const ready = Boolean(preview.configured && preview.healthy);
+    const artifactLinked = preview.runtimeKind === 'source-linked-preview' || preview.sourceMode === 'project-preview-source-link';
+    const repo = String(preview.sourceRepo || '').trim();
+    const branch = String(preview.sourceBranch || preview.branch || git.branch || '').trim() || 'main';
+    const sha = commitLabel(git.head || preview.sourceCommit || preview.commit || '');
+    const stateBox = `<div class="release-box"><span>Estado</span><strong>${ready ? 'Online' : 'Preparação automática'}</strong><small>${esc(preview.configured ? 'Preview configurado' : 'aguardando preparação')}</small></div>`;
+    const branchBox = `<div class="release-box"><span>${artifactLinked ? 'Branch do artefato' : 'Branch padrão'}</span><strong>${esc(branch)}</strong><small>${artifactLinked ? 'definida pela origem do artefato' : 'padrão para publicação'}</small></div>`;
+    const commitBox = sha
+      ? `<div class="release-box"><span>Commit atual/gerado</span><code>${esc(sha)}</code><small>${esc(git.status || preview.status || 'commit exibido no W1')}</small></div>`
+      : `<div class="release-box"><span>Commit atual/gerado</span><strong>será gerado no próximo build</strong><small>a partir da branch ${esc(branch)}</small></div>`;
+    const artifactNote = artifactLinked
+      ? `<div class="release-note"><strong>artefato de deploy <code>${esc(repo || 'origem não informada')}@${esc(branch)}</code>${sha ? ` · commit <code>${esc(sha)}</code>` : ' · commit gerado no próximo build'}</strong><span class="small">O W1 executa o artefato publicado pela origem acima; o Portal não troca nem faz checkout de branch por aqui.</span></div>`
+      : '';
+    return `<div class="release-grid">${branchBox}${commitBox}${stateBox}</div>` + artifactNote;
   }
 
   function renderPreview() {
@@ -135,7 +182,6 @@
     const preview = data.preview || {};
     const ready = Boolean(preview.configured && preview.healthy);
     const code = preview.stageCode || 'W1';
-    const git = preview.git || {};
     let action = '';
     if (model.previewPreparing) {
       action = '<button class="btn" type="button" disabled>Preparando Preview automaticamente…</button>';
@@ -146,16 +192,14 @@
         : '';
       action = refresh + submit;
     }
-    const note = model.previewError
-      ? `<div class="release-note"><strong>Preview ainda não ficou pronto.</strong><span>${esc(model.previewError)}</span></div>`
-      : '';
+    const note = previewErrorHtml();
     return jobHtml() + `<section class="release-stage">${stageIntro(
       code + ' · Preview',
       ready ? 'Preview pronto' : (model.previewPreparing ? 'Preparando Preview' : 'Preview em preparação'),
       'O Preview acompanha automaticamente o que está em desenvolvimento. Quando estiver pronto, envie o mesmo estado para Homologação.',
       ready ? 'Pronto' : (model.previewPreparing ? 'Preparando' : 'Pendente'),
       ready ? 'ok' : ''
-    )}${note}<div class="release-grid"><div class="release-box"><span>Estado</span><strong>${ready ? 'Online' : 'Preparação automática'}</strong></div><div class="release-box"><span>Git atual</span><strong>${esc(git.status || 'Aguardando')}</strong><small>${esc((git.head || '').slice(0, 12))}</small></div></div><div class="release-primary-action">${action}</div></section>`;
+    )}${note}${standardReleaseHtml()}<div class="release-primary-action">${action}</div></section>`;
   }
 
   function renderHomologation() {
@@ -213,13 +257,14 @@
       ? `Esta Homologação foi concluída e promovida como ${promotedCode}. O registro H é mantido somente como histórico de auditoria.`
       : 'O código e o clone de origem estão congelados em relação ao Forgejo. Variáveis da Homologação podem ser ajustadas explicitamente antes do aceite; o Preview continua evoluindo em paralelo.';
     const stageBadge = promoted ? `${promotedCode} ativa` : (labels[candidate.status] || candidate.status);
+    const frozenBranch = String(((candidate.runtimeDiff || {}).sourceBranch) || ((candidate.diff || {}).sourceBranch) || '');
     return jobHtml() + `<section class="release-stage">${stageIntro(
       stageCode + (promoted ? ' · Ciclo concluído' : ' · Homologação'),
       stageTitle,
       stageDescription,
       stageBadge,
       ['homologated', 'published'].includes(candidate.status) ? 'ok' : ''
-    )}<div class="release-grid"><div class="release-box"><span>Commit congelado</span><code>${esc((candidate.commit_sha || '').slice(0, 12))}</code></div><div class="release-box"><span>Origem</span><strong>W${Number(candidate.preview_generation || 0)}</strong></div></div>${compatibilityNote}<div class="release-primary-action">${actions}</div></section>`;
+    )}<div class="release-grid"><div class="release-box"><span>Commit congelado</span><code>${esc((candidate.commit_sha || '').slice(0, 12))}</code></div><div class="release-box"><span>Branch congelada</span><strong>${esc(frozenBranch || '—')}</strong></div><div class="release-box"><span>Origem</span><strong>W${Number(candidate.preview_generation || 0)}</strong></div></div>${compatibilityNote}<div class="release-primary-action">${actions}</div></section>`;
   }
 
   function renderProduction() {
@@ -237,8 +282,9 @@
       }
     }
 
+    const activeBranch = String(((active || {}).runtime || {}).sourceBranch || '');
     const current = active
-      ? `<div class="release-grid"><div class="release-box"><span>Produção atual</span><strong>${esc(active.stage_code || 'P ativa')}</strong></div><div class="release-box"><span>Endereço principal</span><strong>${esc(data.primaryUrl || active.stableUrl || active.stable_hostname || active.url || 'Ativo')}</strong></div></div>`
+      ? `<div class="release-grid"><div class="release-box"><span>Produção atual</span><strong>${esc(active.stage_code || 'P ativa')}</strong></div><div class="release-box"><span>Branch em Produção</span><strong>${esc(activeBranch || '—')}</strong></div><div class="release-box"><span>Endereço principal</span><strong>${esc(data.primaryUrl || active.stableUrl || active.stable_hostname || active.url || 'Ativo')}</strong></div></div>`
       : '<div class="release-note"><strong>Ainda não há Produção ativa.</strong><span>Homologue um candidato para habilitar a publicação.</span></div>';
     const historical = (data.releases || []).filter(item => Number(item.is_active) !== 1);
     const canRollback = Boolean(data.isOwner || data.isAdmin);
@@ -263,7 +309,7 @@
           ? `<div class="release-actions"><button class="btn light" type="button" data-release-action="production-history-stop" data-publication="${publication}">Desligar</button><button class="btn" type="button" data-release-action="production-rollback" data-publication="${publication}">${activateLabel}</button><button class="btn light" type="button" disabled title="Desligue a publicação antes de excluir os containers.">Excluir container</button></div>`
           : `<div class="release-actions"><button class="btn light" type="button" data-release-action="production-history-prepare" data-publication="${publication}">Subir</button><button class="btn" type="button" data-release-action="production-rollback" data-publication="${publication}">${activateLabel}</button>${deleteAllowed?`<button class="btn light" type="button" data-release-action="production-history-delete" data-publication="${publication}" data-delete-mode="${runtimeState.legacy?'legacy-final':'snapshot'}">Excluir container</button>`:''}</div>`;
       }
-      return `<div class="release-history-row"><span><strong>${esc(code)}</strong><small>${esc((item.runtime || {}).sourceCommit || item.created_at || '')}</small>${badge}</span>${actions}</div>`;
+      return `<div class="release-history-row"><span><strong>${esc(code)}</strong><small>${esc((item.runtime || {}).sourceCommit || item.created_at || '')}</small>${item.environment_digest ? `<small title="Digest imutável do ambiente">digest ${esc(String(item.environment_digest).slice(0, 12))}</small>` : ''}${badge}</span>${actions}</div>`;
     }).join('')}</div>` : '';
 
     return jobHtml() + `<section class="release-stage">${stageIntro(

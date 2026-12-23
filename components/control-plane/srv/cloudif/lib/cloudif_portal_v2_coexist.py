@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from io import BytesIO
 import dataclasses
+import gzip
 import os
 import sys
 import urllib.parse
@@ -25,7 +26,7 @@ from pathlib import Path
 LIB = "/srv/cloudif/lib"
 DESIGN = LIB + "/portal/design"
 ASSET_PREFIXES = ("/cloudiff/portal/assets/", "/cloudif/portal/assets/", "/assets/")
-ASSET_ALLOW = {"tokens.css", "base.css", "components.css", "publications.css", "app.js", "publication-release.js"}
+ASSET_ALLOW = {"tokens.css", "base.css", "components.css", "publications.css", "app.js", "publication-release.js", "publication-integrations.js", "publication-preview-access.js"}
 PORTAL_PATHS = {"/", "/cloudif/portal", "/cloudif/portal/", "/cloudiff/portal", "/cloudiff/portal/"}
 NATIVE_READY = {
     ("/cloudiff/portal/api/reconciliation", "GET"),
@@ -79,9 +80,27 @@ def _install() -> None:
         )
 
     def send(handler, status: int, content_type: str, body: bytes, headers=()) -> None:
+        try:
+            accepts = str(handler.headers.get("Accept-Encoding") or "").lower()
+            already = any(str(k).lower() == "content-encoding" for k, _ in headers)
+            if body and len(body) > 1024 and "gzip" in accepts and not already:
+                body = gzip.compress(body, 6)
+                _extra = []
+                if not any(str(k).lower() == "content-encoding" for k, _ in headers):
+                    _extra.append(("Content-Encoding", "gzip"))
+                if not any(str(k).lower() == "vary" for k, _ in headers):
+                    _extra.append(("Vary", "Accept-Encoding"))
+                headers = list(headers) + _extra
+        except Exception:
+            pass
         handler.send_response(status)
         handler.send_header("Content-Type", content_type)
-        handler.send_header("Cache-Control", "no-store")
+        _cache_override = next((str(v) for k, v in headers if str(k).lower() == "cache-control"), None)
+        try:
+            handler._cloudif_skip_cache_control = True
+        except Exception:
+            pass
+        handler.send_header("Cache-Control", _cache_override or "no-store")
         for key, value in headers:
             if key.lower() not in {"content-length", "content-type", "cache-control", "transfer-encoding"}:
                 handler.send_header(key, value)
@@ -125,7 +144,7 @@ def _install() -> None:
         with open(file_path, "rb") as stream:
             data = stream.read()
         content_type = "text/css; charset=utf-8" if name.endswith(".css") else "application/javascript; charset=utf-8"
-        send(handler, 200, content_type, data)
+        send(handler, 200, content_type, data, headers=(("Cache-Control", "public, max-age=31536000, immutable"), ("Vary", "Accept-Encoding")))
         return True
 
     def capture_legacy(handler, previous_get):
@@ -519,12 +538,29 @@ def _install() -> None:
         previous_get = handler_class.do_GET
 
         def do_GET(self):
+            _csrf_path = urllib.parse.urlparse(self.path).path.rstrip('/')
+            if _csrf_path in ('/cloudiff/portal/api/csrf', '/cloudif/portal/api/csrf'):
+                try:
+                    _owner = sys.modules.get(handler_class.__module__)
+                    _user = self.user()
+                    _token = getattr(_owner, '_prod_csrf_token')(_user)
+                    return send_json(self, 200, {'ok': True, 'csrfToken': _token, 'secretsExposed': False})
+                except Exception:
+                    return send_json(self, 403, {'ok': False, 'error': {'code': 'csrf_unavailable'}})
             if handle_preview_request(self):
                 return
             parsed = urllib.parse.urlparse(self.path)
             path = parsed.path
             route_query = urllib.parse.parse_qs(parsed.query)
             query_api = (route_query.get("api") or [""])[0].strip()
+            # cloudiff:p2-portal-routes (P2/P3 GET: UI tab + api/p2)
+            try:
+                import cloudiff_p2_portal as _p2_portal
+            except Exception as _p2_exc:
+                _p2_portal = None
+                print(f'cloudif_p2_portal_import_failed type={type(_p2_exc).__name__}', flush=True)
+            if _p2_portal is not None and _p2_portal.handle_request(self, 'GET', handler_class):
+                return
             try:
                 if path in {'/cloudiff/portal/artifact-upload-capability','/cloudif/portal/artifact-upload-capability'}:
                     return send(self,200,'text/html; charset=utf-8',artifact_upload_page('', '', True),[('Referrer-Policy','no-referrer'),('X-Content-Type-Options','nosniff')])
@@ -625,6 +661,143 @@ def _install() -> None:
                     except ValueError as exc:return send_json(self,400,{'ok':False,'error':{'code':str(exc),'message':str(exc)}})
                     except RuntimeError as exc:return send_json(self,409,{'ok':False,'error':{'code':'release_flow_state','message':str(exc)}})
                     except Exception as exc:return send_json(self,503,{'ok':False,'error':{'code':'release_flow_unavailable','message':'O fluxo de publicação está temporariamente indisponível.','detail':type(exc).__name__},'secretValuesIncluded':False})
+                # cloudiff:preview-access-routes (P1-E allowlist UI, GET)
+                _pa_get_match = re.fullmatch(r'/cloudiff?/portal/api/projects/([a-z0-9][a-z0-9-]{0,62})/preview-access', path)
+                if _pa_get_match:
+                    try:
+                        from cloudif_preview_access import handle_get as _pa_handle_get
+                        _pa_actor=identity(self.headers);_pa_groups=[str(_group) for _group in _pa_actor.groups];_pa_lower={_group.strip().lower() for _group in _pa_groups}
+                        _pa_user={'username':_pa_actor.username,'email':_pa_actor.email,'groups':_pa_groups,'admin':'cloudif-tenants-admin' in _pa_lower,'professor':'cloudif-professor' in _pa_lower}
+                        _pa_status,_pa_body=_pa_handle_get(_pa_get_match.group(1),_pa_user)
+                        return send_json(self,_pa_status,_pa_body)
+                    except Exception as _pa_exc:
+                        print(f'cloudif_preview_access_route_failed method=GET type={type(_pa_exc).__name__}',flush=True)
+                        return send_json(self,503,{'ok':False,'error':{'code':'preview_access_unavailable','message':'A configuração de acesso está temporariamente indisponível.'},'secretValuesIncluded':False})
+                # cloudiff:integrations-routes (apply_routes.py)
+                integrations_match = re.fullmatch(r'/cloudiff?/portal/api/projects/([a-z0-9][a-z0-9-]{0,62})/integrations(?:/(hooks))?', path)
+                if integrations_match:
+                    try:
+                        from cloudif_project_integrations import handle_get as _integrations_handle_get
+                        _actor=identity(self.headers);_groups=[str(_group) for _group in _actor.groups];_lower={_group.strip().lower() for _group in _groups}
+                        _user={'username':_actor.username,'email':_actor.email,'groups':_groups,'admin':'cloudif-tenants-admin' in _lower,'professor':'cloudif-professor' in _lower}
+                        _query={_key:(_values or [''])[0] for _key,_values in urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query).items()}
+                        _status,_body=_integrations_handle_get(integrations_match.group(1),'hooks' if integrations_match.group(2) else '',_query,_user)
+                        return send_json(self,_status,_body)
+                    except PermissionError:
+                        return send_json(self,403,{'ok':False,'error':{'code':'forbidden','message':'Acesso negado.'},'secretValuesIncluded':False})
+                    except LookupError:
+                        return send_json(self,404,{'ok':False,'error':{'code':'project_not_found','message':'Projeto não encontrado.'},'secretValuesIncluded':False})
+                    except Exception as _exc:
+                        print(f'cloudif_integrations_route_failed method=GET type={type(_exc).__name__}',flush=True)
+                        return send_json(self,503,{'ok':False,'error':{'code':'integrations_unavailable','message':'A integração está temporariamente indisponível.','detail':type(_exc).__name__},'secretValuesIncluded':False})
+                # cloudiff:github-integration-g1-routes (GET)
+                _ghi_get_match = re.fullmatch(r'/cloudiff?/portal/api/projects/([a-z0-9][a-z0-9-]{0,62})/integrations/github(?:/(state|repos|branches|oauth/start|oauth/callback))?', path)
+                if _ghi_get_match:
+                    try:
+                        from cloudif_github_integration import handle_get as _ghi_handle_get
+                        _ghi_actor = identity(self.headers)
+                        _ghi_groups = [str(_g) for _g in _ghi_actor.groups]
+                        _ghi_lower = {_g.strip().lower() for _g in _ghi_groups}
+                        _ghi_user = {'username': _ghi_actor.username, 'email': _ghi_actor.email, 'groups': _ghi_groups,
+                                     'admin': 'cloudif-tenants-admin' in _ghi_lower,
+                                     'professor': 'cloudif-professor' in _ghi_lower}
+                        _ghi_query = {_k: (_v or [''])[0] for _k, _v in urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query).items()}
+                        _ghi_owner = sys.modules.get(handler_class.__module__)
+                        _ghi_make = getattr(_ghi_owner, '_prod_csrf_token', None) if _ghi_owner else None
+                        try:
+                            _ghi_csrf = str(_ghi_make(_ghi_user) or '') if callable(_ghi_make) else ''
+                        except Exception:
+                            _ghi_csrf = ''
+                        _ghi_status, _ghi_body = _ghi_handle_get(_ghi_get_match.group(1), _ghi_get_match.group(2) or '', _ghi_query, _ghi_user, csrf_token=_ghi_csrf)
+                        if int(_ghi_status) in (301, 302, 303, 307, 308) and isinstance(_ghi_body, dict) and _ghi_body.get('redirect'):
+                            self.send_response(int(_ghi_status))
+                            self.send_header('Location', str(_ghi_body['redirect']))
+                            self.send_header('Cache-Control', 'no-store')
+                            self.send_header('Content-Length', '0')
+                            self.end_headers()
+                            return
+                        return send_json(self, _ghi_status, _ghi_body)
+                    except PermissionError:
+                        return send_json(self, 403, {'ok': False, 'error': {'code': 'forbidden', 'message': 'Acesso negado.'}, 'secretValuesIncluded': False})
+                    except LookupError:
+                        return send_json(self, 404, {'ok': False, 'error': {'code': 'project_not_found', 'message': 'Projeto não encontrado.'}, 'secretValuesIncluded': False})
+                    except Exception as _ghi_exc:
+                        print(f'cloudif_github_integration_route_failed method=GET type={type(_ghi_exc).__name__}', flush=True)
+                        return send_json(self, 503, {'ok': False, 'error': {'code': 'github_integration_unavailable', 'message': 'A integração GitHub está temporariamente indisponível.'}, 'secretValuesIncluded': False})
+
+                # cloudiff:integrations-v2-routes (apply_routes_v2.py)
+                _v2_oauth_cb_match = re.fullmatch(r'/cloudiff?/portal/api/integrations/github/oauth/callback', path)
+                if _v2_oauth_cb_match:
+                    try:
+                        from cloudif_project_integrations_v2 import handle_oauth_callback as _v2_oauth_callback
+                        _actor = identity(self.headers)
+                        _groups = [str(_group) for _group in _actor.groups]
+                        _lower = {_group.strip().lower() for _group in _groups}
+                        _user = {'username': _actor.username, 'email': _actor.email, 'groups': _groups,
+                                 'admin': 'cloudif-tenants-admin' in _lower,
+                                 'professor': 'cloudif-professor' in _lower}
+                        _query = {_key: (_values or [''])[0] for _key, _values in urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query).items()}
+                        _status, _body = _v2_oauth_callback(_query, _user)
+                        if _status in (301, 302, 303, 307, 308) and isinstance(_body, dict) and _body.get('redirect'):
+                            self.send_response(int(_status))
+                            self.send_header('Location', str(_body['redirect']))
+                            self.send_header('Cache-Control', 'no-store')
+                            self.send_header('Content-Length', '0')
+                            self.end_headers()
+                            return
+                        return send_json(self, _status, _body)
+                    except PermissionError:
+                        return send_json(self, 403, {'ok': False, 'error': {'code': 'forbidden', 'message': 'Acesso negado.'}, 'secretValuesIncluded': False})
+                    except LookupError:
+                        return send_json(self, 404, {'ok': False, 'error': {'code': 'project_not_found', 'message': 'Projeto não encontrado.'}, 'secretValuesIncluded': False})
+                    except Exception as _exc:
+                        print(f'cloudif_integrations_v2_route_failed method=GET type={type(_exc).__name__}', flush=True)
+                        return send_json(self, 503, {'ok': False, 'error': {'code': 'integrations_unavailable', 'message': 'A integração está temporariamente indisponível.'}, 'secretValuesIncluded': False})
+                _v2_get_match = re.fullmatch(r'/cloudiff?/portal/api/projects/([a-z0-9][a-z0-9-]{0,62})/integrations/(v2|github/oauth/start|github/oauth/callback|github/repos|webhooks)', path)
+                if _v2_get_match:
+                    try:
+                        from cloudif_project_integrations_v2 import handle_get as _v2_handle_get
+                        _actor = identity(self.headers)
+                        _groups = [str(_group) for _group in _actor.groups]
+                        _lower = {_group.strip().lower() for _group in _groups}
+                        _user = {'username': _actor.username, 'email': _actor.email, 'groups': _groups,
+                                 'admin': 'cloudif-tenants-admin' in _lower,
+                                 'professor': 'cloudif-professor' in _lower}
+                        _query = {_key: (_values or [''])[0] for _key, _values in urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query).items()}
+                        _csrf_make = globals().get('_prod_csrf_token')
+                        _csrf_token = ''
+                        if callable(_csrf_make):
+                            try:
+                                _csrf_token = str(_csrf_make(_user) or '')
+                            except Exception:
+                                _csrf_token = ''
+                        _status, _body = _v2_handle_get(_v2_get_match.group(1), _v2_get_match.group(2), _query, _user, csrf_token=_csrf_token)
+                        if _status in (301, 302, 303, 307, 308) and isinstance(_body, dict) and _body.get('redirect'):
+                            self.send_response(int(_status))
+                            self.send_header('Location', str(_body['redirect']))
+                            self.send_header('Cache-Control', 'no-store')
+                            self.send_header('Content-Length', '0')
+                            self.end_headers()
+                            return
+                        return send_json(self, _status, _body)
+                    except PermissionError:
+                        return send_json(self, 403, {'ok': False, 'error': {'code': 'forbidden', 'message': 'Acesso negado.'}, 'secretValuesIncluded': False})
+                    except LookupError:
+                        return send_json(self, 404, {'ok': False, 'error': {'code': 'project_not_found', 'message': 'Projeto não encontrado.'}, 'secretValuesIncluded': False})
+                    except Exception as _exc:
+                        print(f'cloudif_integrations_v2_route_failed method=GET type={type(_exc).__name__}', flush=True)
+                        return send_json(self, 503, {'ok': False, 'error': {'code': 'integrations_unavailable', 'message': 'A integração está temporariamente indisponível.'}, 'secretValuesIncluded': False})
+
+                retention_match = re.fullmatch(r'/cloudiff?/portal/api/projects/([a-z0-9][a-z0-9-]{0,62})/retention-plan', path)
+                if retention_match:
+                    try:
+                        actor=identity(self.headers);groups=[str(group) for group in actor.groups];lower={group.strip().lower() for group in groups}
+                        user={'username':actor.username,'email':actor.email,'groups':groups,'admin':'cloudif-tenants-admin' in lower,'professor':'cloudif-professor' in lower}
+                        import cloudif_portal_publications as publications
+                        return send_json(self,200,publications.retention_plan_for_user(retention_match.group(1),user))
+                    except PermissionError:return send_json(self,403,{'ok':False,'error':{'code':'forbidden','message':'Acesso negado.'}})
+                    except ValueError as exc:return send_json(self,400,{'ok':False,'error':{'code':str(exc),'message':str(exc)}})
+                    except Exception as exc:return send_json(self,503,{'ok':False,'error':{'code':'retention_plan_unavailable','detail':type(exc).__name__},'secretValuesIncluded':False})
                 environments_match = re.fullmatch(r'/cloudiff?/portal/api/projects/([a-z0-9][a-z0-9-]{0,62})/environments-overview', path)
                 if environments_match:
                     try:
@@ -829,8 +1002,8 @@ def _install() -> None:
                             return send(self, status, "text/html; charset=utf-8", adapted, captured_headers)
                         except Exception as exc:
                             print(f'cloudif_portal_v2_transform_failed path={path} type={type(exc).__name__}',flush=True)
-                            recovery=recovery_page('Não foi possível montar esta tela','O Portal preservou sua sessão, mas interrompeu a renderização antiga para evitar uma interface inconsistente.',self.path)
-                            return send(self,503,'text/html; charset=utf-8',recovery)
+                            # fail-open: preservar o corpo legado já renderizado em vez de derrubar a pagina com 503
+                            return send(self, status, content_type, body, captured_headers)
                     return send(self, status, content_type, body, captured_headers)
             except sqlite3.Error:
                 body = (
@@ -856,6 +1029,14 @@ def _install() -> None:
                 if handle_preview_request(self):
                     return
                 parsed = urllib.parse.urlparse(self.path)
+                # cloudiff:p2-portal-routes (P2/P3 POST: api/p2) — leitura/CSRF dentro do módulo
+                try:
+                    import cloudiff_p2_portal as _p2_portal_post
+                except Exception as _p2_exc:
+                    _p2_portal_post = None
+                    print(f'cloudif_p2_portal_import_failed type={type(_p2_exc).__name__}', flush=True)
+                if _p2_portal_post is not None and _p2_portal_post.handle_request(self, 'POST', handler_class):
+                    return
                 if parsed.path in {'/cloudiff/portal/api/artifact-upload/capability/status','/cloudif/portal/api/artifact-upload/capability/status'}:
                     try:
                         content_length=int(self.headers.get('Content-Length','0') or 0)
@@ -948,7 +1129,7 @@ def _install() -> None:
                         self.close_connection=True
                         print(f'cloudif_artifact_upload_content_failed type={type(exc).__name__}',flush=True)
                         return send_json(self,503,{'ok':False,'error':{'message':'O upload foi interrompido antes de ser selado. Você pode tentar novamente.','detail':type(exc).__name__}})
-                release_flow_match = re.fullmatch(r'/cloudiff?/portal/api/projects/([a-z0-9][a-z0-9-]{0,62})/release-flow/(preview/ensure|preview/recreate|preview/terminal|stage/terminal|homologation/enqueue|homologation/approve|homologation/reject|homologation/homologate-and-publish|homologators|permissions|production/approval/request|production/enqueue|production/publish|production/history/prepare|production/history/stop|production/history/delete|rollback|job/acknowledge)', parsed.path)
+                release_flow_match = re.fullmatch(r'/cloudiff?/portal/api/projects/([a-z0-9][a-z0-9-]{0,62})/release-flow/(preview/ensure|preview/recreate|preview/branches|preview/branch|preview/slots/list|preview/slots/renew|preview/slots/reactivate|preview/slots/release|preview/slots/rotate-secret|preview/slots|preview/status|preview/jobs/cancel|preview/terminal|stage/terminal|homologation/enqueue|homologation/approve|homologation/reject|homologation/homologate-and-publish|homologators|permissions|production/approval/request|production/enqueue|production/publish|production/history/prepare|production/history/stop|production/history/delete|rollback|job/acknowledge|google-oauth/status|google-oauth/save|google-oauth/test|google-oauth/card|preview/sync)', parsed.path)
                 if release_flow_match:
                     try:
                         content_length=int(self.headers.get('Content-Length','0') or 0)
@@ -962,6 +1143,9 @@ def _install() -> None:
                         import cloudif_portal_publications as publications
                         slug=release_flow_match.group(1);operation=release_flow_match.group(2)
                         if operation=='preview/ensure':result=publications.ensure_preview(slug,user)
+                        elif operation=='preview/branches':result=publications.preview_branches(slug,user)
+                        elif operation=='preview/branch':result=publications.preview_set_branch(slug,user,str(payload.get('branch') or ''))
+                        elif operation=='preview/sync':result=publications.preview_sync_mirror(slug,user)
                         elif operation=='preview/recreate':result=publications.recreate_preview(slug,user,str(payload.get('source') or 'production'))
                         elif operation=='preview/terminal':result=publications.preview_terminal(slug,user)
                         elif operation=='stage/terminal':result=publications.stage_terminal(slug,user,str(payload.get('environment') or 'preview'))
@@ -972,13 +1156,33 @@ def _install() -> None:
                         elif operation=='homologators':result=publications.set_homologators(slug,user,payload.get('usernames') if isinstance(payload.get('usernames'),list) else [])
                         elif operation=='permissions':result=publications.set_publication_permissions(slug,user,payload.get('entries') if isinstance(payload.get('entries'),list) else [])
                         elif operation=='production/publish':result=publications.enqueue_authorized_publication(slug,int(payload.get('candidateNumber') or 0),user)
-                        elif operation=='production/history/prepare':result=publications.historical_publication_prepare(slug,int(payload.get('publicationNumber') or 0),user)
+                        elif operation=='production/history/prepare':result=publications.enqueue_history_prepare(slug,int(payload.get('publicationNumber') or 0),user)
                         elif operation=='production/history/stop':result=publications.historical_publication_stop(slug,int(payload.get('publicationNumber') or 0),user)
                         elif operation=='production/history/delete':result=publications.historical_publication_delete_runtime(slug,int(payload.get('publicationNumber') or 0),user)
                         elif operation=='production/approval/request':result=publications.request_production_activation(slug,int(payload.get('candidateNumber') or 0),user,str(payload.get('reason') or 'Publicar candidato homologado em Produção'))
                         elif operation=='production/enqueue':result=publications.enqueue_candidate_publication(slug,int(payload.get('candidateNumber') or 0),user,str(payload.get('approvalId') or ''),str(payload.get('activationDigest') or ''))
                         elif operation=='rollback':result=publications.rollback_publication(slug,int(payload.get('publicationNumber') or 0),user)
                         elif operation=='job/acknowledge':result=publications.acknowledge_job(slug,int(payload.get('jobId') or 0),user)
+                        elif operation.startswith('google-oauth/'):
+                            import cloudif_google_oauth_panel as _google_panel
+                            try:
+                                if operation=='google-oauth/card':result={'ok':True,'html':_google_panel.card(slug,'',str(user.get('username') or 'portal'),'__GOP_CSRF__'),'secretsExposed':False}
+                                elif operation=='google-oauth/status':result=_google_panel.status(slug,user,str(payload.get('environment') or 'preview'))
+                                elif operation=='google-oauth/save':result=_google_panel.save(slug,user,str(payload.get('clientId') or ''),str(payload.get('clientSecret') or ''),str(payload.get('environment') or 'preview'))
+                                elif operation=='google-oauth/test':result=_google_panel.test(slug,user,str(payload.get('url') or ''))
+                                else:result={'ok':False,'error':{'code':'unknown_operation'}}
+                            except PermissionError as exc:return send_json(self,403,{'ok':False,'error':{'code':'forbidden','message':str(exc)}})
+                            except Exception as exc:return send_json(self,422,{'ok':False,'error':{'code':str(exc)[:80] or 'google_oauth_failed'}})
+                        elif operation in ('preview/slots','preview/slots/list','preview/slots/renew','preview/slots/reactivate','preview/slots/release','preview/slots/rotate-secret','preview/jobs/cancel','preview/status'):
+                            import sqlite3 as _mp_sqlite
+                            import endpoints as _mp_endpoints
+                            _mp_con = _mp_sqlite.connect('/var/lib/cloudif/portal/cloudif-portal.db', timeout=5)
+                            _mp_con.row_factory = _mp_sqlite.Row
+                            try:
+                                _mp_status, _mp_body = _mp_endpoints.dispatch(operation, payload, slug=slug, user=user, con=_mp_con, csrf_token=provided, csrf_check=lambda _t: getattr(owner, '_prod_csrf_equal')(_t, getattr(owner, '_prod_csrf_token')(user)))
+                            finally:
+                                _mp_con.close()
+                            return send_json(self, _mp_status, _mp_body)
                         else:raise ValueError('Operação inválida.')
                         return send_json(self,202 if result.get('queued') else 200,{'ok':True,**result})
                     except json.JSONDecodeError:return send_json(self,400,{'ok':False,'error':{'code':'invalid_json','message':'O corpo JSON é inválido.'}})
@@ -986,6 +1190,192 @@ def _install() -> None:
                     except ValueError as exc:return send_json(self,400,{'ok':False,'error':{'code':'invalid_release_flow_request','message':str(exc)}})
                     except RuntimeError as exc:return send_json(self,409,{'ok':False,'error':{'code':'release_flow_state','message':str(exc)}})
                     except Exception as exc:return send_json(self,503,{'ok':False,'error':{'code':'release_flow_unavailable','message':'Não foi possível concluir esta etapa agora.','detail':type(exc).__name__}})
+                # cloudiff:preview-access-routes (P1-E allowlist UI, POST)
+                _pa_post_match = re.fullmatch(r'/cloudiff?/portal/api/projects/([a-z0-9][a-z0-9-]{0,62})/preview-access', parsed.path)
+                if _pa_post_match:
+                    try:
+                        _pa_length=int(self.headers.get('Content-Length','0') or 0)
+                        if _pa_length<0 or _pa_length>65536:return send_json(self,413,{'ok':False,'error':{'code':'payload_too_large','message':'O corpo da requisição excede o limite.'},'secretValuesIncluded':False})
+                        if 'application/json' not in (self.headers.get('Content-Type') or '').lower():return send_json(self,415,{'ok':False,'error':{'code':'json_required','message':'Use Content-Type application/json.'},'secretValuesIncluded':False})
+                        _pa_payload=json.loads(self.rfile.read(_pa_length) or b'{}')
+                        if not isinstance(_pa_payload,dict):return send_json(self,400,{'ok':False,'error':{'code':'invalid_json_object','message':'O corpo JSON precisa ser um objeto.'},'secretValuesIncluded':False})
+                        _pa_actor=identity(self.headers);_pa_groups=[str(_group) for _group in _pa_actor.groups];_pa_lower={_group.strip().lower() for _group in _pa_groups}
+                        _pa_user={'username':_pa_actor.username,'email':_pa_actor.email,'groups':_pa_groups,'admin':'cloudif-tenants-admin' in _pa_lower,'professor':'cloudif-professor' in _pa_lower}
+                        _pa_owner=sys.modules.get(handler_class.__module__);_pa_provided=str(self.headers.get('X-CSRF-Token') or _pa_payload.pop('csrfToken',_pa_payload.pop('csrf_token','')))
+                        _pa_equal=getattr(_pa_owner,'_prod_csrf_equal',None);_pa_make=getattr(_pa_owner,'_prod_csrf_token',None)
+                        if not (callable(_pa_equal) and callable(_pa_make) and _pa_equal(_pa_provided,_pa_make(_pa_user))):
+                            return send_json(self,403,{'ok':False,'error':{'code':'invalid_csrf','message':'Token CSRF inválido ou ausente.'},'secretValuesIncluded':False})
+                        from cloudif_preview_access import handle_post as _pa_handle_post
+                        _pa_status,_pa_body=_pa_handle_post(_pa_post_match.group(1),_pa_payload,_pa_user)
+                        return send_json(self,_pa_status,_pa_body)
+                    except json.JSONDecodeError:
+                        return send_json(self,400,{'ok':False,'error':{'code':'invalid_json','message':'O corpo JSON é inválido.'},'secretValuesIncluded':False})
+                    except Exception as _pa_exc:
+                        print(f'cloudif_preview_access_route_failed method=POST type={type(_pa_exc).__name__}',flush=True)
+                        return send_json(self,503,{'ok':False,'error':{'code':'preview_access_unavailable','message':'Não foi possível salvar a allowlist.'},'secretValuesIncluded':False})
+                # cloudiff:integrations-routes (apply_routes.py)
+                integrations_match = re.fullmatch(r'/cloudiff?/portal/api/projects/([a-z0-9][a-z0-9-]{0,62})/integrations/(github|github/sync|github/disable|hooks|hooks/\d+/(?:test|rotate|delete))', parsed.path)
+                if integrations_match:
+                    try:
+                        _content_length=int(self.headers.get('Content-Length','0') or 0)
+                        if _content_length<0 or _content_length>262144:return send_json(self,413,{'ok':False,'error':{'code':'payload_too_large','message':'O corpo da requisição excede o limite.'},'secretValuesIncluded':False})
+                        if 'application/json' not in (self.headers.get('Content-Type') or '').lower():return send_json(self,415,{'ok':False,'error':{'code':'json_required','message':'Use Content-Type application/json.'},'secretValuesIncluded':False})
+                        _payload=json.loads(self.rfile.read(_content_length) or b'{}')
+                        if not isinstance(_payload,dict):return send_json(self,400,{'ok':False,'error':{'code':'invalid_json_object','message':'O corpo JSON precisa ser um objeto.'},'secretValuesIncluded':False})
+                        _actor=identity(self.headers);_groups=[str(_group) for _group in _actor.groups];_lower={_group.strip().lower() for _group in _groups}
+                        _user={'username':_actor.username,'email':_actor.email,'groups':_groups,'admin':'cloudif-tenants-admin' in _lower,'professor':'cloudif-professor' in _lower}
+                        _owner=sys.modules.get(handler_class.__module__);_provided=str(self.headers.get('X-CSRF-Token') or _payload.pop('csrfToken',_payload.pop('csrf_token','')))
+                        _csrf_ok=bool(getattr(_owner,'_prod_csrf_equal')(_provided,getattr(_owner,'_prod_csrf_token')(_user)))
+                        from cloudif_project_integrations import handle_post as _integrations_handle_post
+                        _status,_body=_integrations_handle_post(integrations_match.group(1),integrations_match.group(2),_payload,_user,_csrf_ok)
+                        return send_json(self,_status,_body)
+                    except json.JSONDecodeError:
+                        return send_json(self,400,{'ok':False,'error':{'code':'invalid_json','message':'O corpo JSON é inválido.'},'secretValuesIncluded':False})
+                    except PermissionError:
+                        return send_json(self,403,{'ok':False,'error':{'code':'forbidden','message':'Acesso negado.'},'secretValuesIncluded':False})
+                    except LookupError:
+                        return send_json(self,404,{'ok':False,'error':{'code':'project_not_found','message':'Projeto não encontrado.'},'secretValuesIncluded':False})
+                    except Exception as _exc:
+                        print(f'cloudif_integrations_route_failed method=POST type={type(_exc).__name__}',flush=True)
+                        return send_json(self,503,{'ok':False,'error':{'code':'integrations_unavailable','message':'A integração está temporariamente indisponível.','detail':type(_exc).__name__},'secretValuesIncluded':False})
+                # cloudiff:github-integration-g1-routes (POST)
+                _ghi_post_match = re.fullmatch(r'/cloudiff?/portal/api/projects/([a-z0-9][a-z0-9-]{0,62})/integrations/github/(card|connect|repo|webhook|test|activate|pause|disconnect|oauth/refresh)', parsed.path)
+                if _ghi_post_match:
+                    try:
+                        _ghi_len = int(self.headers.get('Content-Length', '0') or 0)
+                        if _ghi_len < 0 or _ghi_len > 262144:
+                            return send_json(self, 413, {'ok': False, 'error': {'code': 'payload_too_large', 'message': 'O corpo da requisição excede o limite.'}, 'secretValuesIncluded': False})
+                        if _ghi_len and 'application/json' not in (self.headers.get('Content-Type') or '').lower():
+                            return send_json(self, 415, {'ok': False, 'error': {'code': 'json_required', 'message': 'Use Content-Type application/json.'}, 'secretValuesIncluded': False})
+                        _ghi_payload = json.loads(self.rfile.read(_ghi_len) or b'{}') if _ghi_len else {}
+                        if not isinstance(_ghi_payload, dict):
+                            return send_json(self, 400, {'ok': False, 'error': {'code': 'invalid_json_object', 'message': 'O corpo JSON precisa ser um objeto.'}, 'secretValuesIncluded': False})
+                        _ghi_actor2 = identity(self.headers)
+                        _ghi_groups2 = [str(_g) for _g in _ghi_actor2.groups]
+                        _ghi_lower2 = {_g.strip().lower() for _g in _ghi_groups2}
+                        _ghi_user2 = {'username': _ghi_actor2.username, 'email': _ghi_actor2.email, 'groups': _ghi_groups2,
+                                      'admin': 'cloudif-tenants-admin' in _ghi_lower2,
+                                      'professor': 'cloudif-professor' in _ghi_lower2}
+                        _ghi_owner2 = sys.modules.get(handler_class.__module__)
+                        _ghi_provided = str(self.headers.get('X-CSRF-Token') or _ghi_payload.get('csrfToken') or _ghi_payload.get('csrf_token') or '')
+                        _ghi_equal = getattr(_ghi_owner2, '_prod_csrf_equal', None) if _ghi_owner2 else None
+                        _ghi_make2 = getattr(_ghi_owner2, '_prod_csrf_token', None) if _ghi_owner2 else None
+                        _ghi_csrf2 = ''
+                        if callable(_ghi_make2):
+                            try:
+                                _ghi_csrf2 = str(_ghi_make2(_ghi_user2) or '')
+                            except Exception:
+                                _ghi_csrf2 = ''
+                        _ghi_csrf_ok = bool(callable(_ghi_equal) and _ghi_csrf2 and _ghi_equal(_ghi_provided, _ghi_csrf2))
+                        from cloudif_github_integration import handle_post as _ghi_handle_post
+                        _ghi_status2, _ghi_body2 = _ghi_handle_post(
+                            _ghi_post_match.group(1), _ghi_post_match.group(2), _ghi_payload, _ghi_user2, _ghi_csrf_ok,
+                            csrf_token=_ghi_csrf2,
+                            client_ip=str(self.client_address[0]) if getattr(self, 'client_address', None) else '',
+                            request_id=str(self.headers.get('X-Request-Id') or ''))
+                        return send_json(self, _ghi_status2, _ghi_body2)
+                    except json.JSONDecodeError:
+                        return send_json(self, 400, {'ok': False, 'error': {'code': 'invalid_json', 'message': 'O corpo JSON é inválido.'}, 'secretValuesIncluded': False})
+                    except Exception as _ghi_exc2:
+                        print(f'cloudif_github_integration_route_failed method=POST type={type(_ghi_exc2).__name__}', flush=True)
+                        return send_json(self, 503, {'ok': False, 'error': {'code': 'github_integration_unavailable', 'message': 'A integração GitHub está temporariamente indisponível.'}, 'secretValuesIncluded': False})
+
+                # cloudiff:integrations-v2-routes (apply_routes_v2.py)
+                _v2_hook_match = re.fullmatch(r'(?:/cloudiff?/portal/api/integrations/webhooks/(forgejo|github))|(?:/cloudiff?/hooks/(forgejo|github)/([a-z0-9][a-z0-9-]{0,62}))', parsed.path)
+                if _v2_hook_match:
+                    try:
+                        from cloudif_project_integrations_v2 import handle_webhook as _v2_handle_webhook
+                        _v2_provider = _v2_hook_match.group(1) or _v2_hook_match.group(2)
+                        _v2_project = str(_v2_hook_match.group(3) or '').strip()
+                        try:
+                            _v2_length = int(self.headers.get('Content-Length', '0') or 0)
+                        except (TypeError, ValueError):
+                            _v2_length = 0
+                        if _v2_length < 0:
+                            return send_json(self, 400, {'ok': False, 'error': {'code': 'invalid_content_length', 'message': 'Content-Length inválido.'}, 'secretValuesIncluded': False})
+                        if _v2_length > 2097152:
+                            return send_json(self, 413, {'ok': False, 'error': {'code': 'payload_too_large', 'message': 'O corpo do webhook excede o limite permitido.'}, 'secretValuesIncluded': False})
+                        _v2_raw = self.rfile.read(_v2_length) if _v2_length else b''
+                        _v2_query = {_key: (_values or [''])[0] for _key, _values in urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query).items()}
+                        if _v2_project:
+                            _v2_query['project'] = _v2_project
+                        _v2_headers = {str(_key).lower(): str(_value) for _key, _value in self.headers.items()}
+                        _v2_forwarded = str(self.headers.get('X-Forwarded-For') or '').split(',')[0].strip()
+                        _v2_ip = _v2_forwarded or str(self.headers.get('X-Real-IP') or '').strip()
+                        _v2_request_id = str(self.headers.get('X-Request-Id') or '').strip()
+                        _v2_status, _v2_body = _v2_handle_webhook(_v2_provider, _v2_query, _v2_headers, _v2_raw, client_ip=_v2_ip, request_id=_v2_request_id)
+                        if int(_v2_status) == 429 and isinstance(_v2_body, dict):
+                            try:
+                                _v2_retry = int(_v2_body.get('retryAfter') or 0)
+                            except (TypeError, ValueError):
+                                _v2_retry = 0
+                            if _v2_retry > 0:
+                                _v2_out = json.dumps(_v2_body, ensure_ascii=False).encode('utf-8')
+                                self.send_response(429)
+                                self.send_header('Content-Type', 'application/json')
+                                self.send_header('Retry-After', str(_v2_retry))
+                                self.send_header('Content-Length', str(len(_v2_out)))
+                                self.end_headers()
+                                self.wfile.write(_v2_out)
+                                return
+                        return send_json(self, _v2_status, _v2_body)
+                    except Exception as _exc:
+                        print(f'cloudif_integrations_v2_webhook_failed type={type(_exc).__name__}', flush=True)
+                        return send_json(self, 503, {'ok': False, 'error': {'code': 'integrations_unavailable', 'message': 'A integração está temporariamente indisponível.'}, 'secretValuesIncluded': False})
+                _v2_post_match = re.fullmatch(r'/cloudiff?/portal/api/projects/([a-z0-9][a-z0-9-]{0,62})/integrations/(destination|github/destination|mirror-credential|github/mirror-credential|sync|disable|webhooks|github/token|github/pat|github/disconnect)', parsed.path)
+                if _v2_post_match:
+                    try:
+                        _v2_content_length = int(self.headers.get('Content-Length', '0') or 0)
+                        if _v2_content_length < 0 or _v2_content_length > 262144:
+                            return send_json(self, 413, {'ok': False, 'error': {'code': 'payload_too_large', 'message': 'O corpo da requisição excede o limite.'}, 'secretValuesIncluded': False})
+                        if 'application/json' not in (self.headers.get('Content-Type') or '').lower():
+                            return send_json(self, 415, {'ok': False, 'error': {'code': 'json_required', 'message': 'Use Content-Type application/json.'}, 'secretValuesIncluded': False})
+                        _v2_payload = json.loads(self.rfile.read(_v2_content_length) or b'{}')
+                        if not isinstance(_v2_payload, dict):
+                            return send_json(self, 400, {'ok': False, 'error': {'code': 'invalid_json_object', 'message': 'O corpo JSON precisa ser um objeto.'}, 'secretValuesIncluded': False})
+                        from cloudif_project_integrations_v2 import handle_post as _v2_handle_post
+                        _actor = identity(self.headers)
+                        _groups = [str(_group) for _group in _actor.groups]
+                        _lower = {_group.strip().lower() for _group in _groups}
+                        _user = {'username': _actor.username, 'email': _actor.email, 'groups': _groups,
+                                 'admin': 'cloudif-tenants-admin' in _lower,
+                                 'professor': 'cloudif-professor' in _lower}
+                        _provided = str(self.headers.get('X-CSRF-Token') or _v2_payload.pop('csrfToken', _v2_payload.pop('csrf_token', '')))
+                        _csrf_equal = globals().get('_prod_csrf_equal')
+                        _csrf_make = globals().get('_prod_csrf_token')
+                        _csrf_ok = bool(callable(_csrf_equal) and callable(_csrf_make) and _csrf_equal(_provided, _csrf_make(_user)))
+                        _csrf_token = str(_csrf_make(_user) or '') if callable(_csrf_make) else ''
+                        _idem_key = str(self.headers.get('Idempotency-Key') or '')
+                        _v2_forwarded = str(self.headers.get('X-Forwarded-For') or '').split(',')[0].strip()
+                        _v2_ip = _v2_forwarded or str(self.headers.get('X-Real-IP') or '').strip()
+                        _v2_request_id = str(self.headers.get('X-Request-Id') or '').strip()
+                        _v2_origin = str(self.headers.get('Origin') or '').strip()
+                        _v2_status, _v2_body = _v2_handle_post(_v2_post_match.group(1), _v2_post_match.group(2), _v2_payload, _user, _csrf_ok, csrf_token=_csrf_token, idempotency_key=_idem_key, origin=_v2_origin, client_ip=_v2_ip, request_id=_v2_request_id)
+                        if int(_v2_status) == 429 and isinstance(_v2_body, dict):
+                            try:
+                                _v2_retry = int(_v2_body.get('retryAfter') or 0)
+                            except (TypeError, ValueError):
+                                _v2_retry = 0
+                            if _v2_retry > 0:
+                                _v2_out = json.dumps(_v2_body, ensure_ascii=False).encode('utf-8')
+                                self.send_response(429)
+                                self.send_header('Content-Type', 'application/json')
+                                self.send_header('Retry-After', str(_v2_retry))
+                                self.send_header('Content-Length', str(len(_v2_out)))
+                                self.end_headers()
+                                self.wfile.write(_v2_out)
+                                return
+                        return send_json(self, _v2_status, _v2_body)
+                    except json.JSONDecodeError:
+                        return send_json(self, 400, {'ok': False, 'error': {'code': 'invalid_json', 'message': 'O corpo JSON é inválido.'}, 'secretValuesIncluded': False})
+                    except PermissionError:
+                        return send_json(self, 403, {'ok': False, 'error': {'code': 'forbidden', 'message': 'Acesso negado.'}, 'secretValuesIncluded': False})
+                    except LookupError:
+                        return send_json(self, 404, {'ok': False, 'error': {'code': 'project_not_found', 'message': 'Projeto não encontrado.'}, 'secretValuesIncluded': False})
+                    except Exception as _exc:
+                        print(f'cloudif_integrations_v2_route_failed method=POST type={type(_exc).__name__}', flush=True)
+                        return send_json(self, 503, {'ok': False, 'error': {'code': 'integrations_unavailable', 'message': 'A integração está temporariamente indisponível.'}, 'secretValuesIncluded': False})
+
                 terminal_prepare_match = re.fullmatch(r'/cloudiff?/portal/api/projects/([a-z0-9][a-z0-9-]{0,62})/terminal/prepare', parsed.path)
                 if terminal_prepare_match:
                     slug=terminal_prepare_match.group(1)

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-import fcntl, hashlib, hmac, json, os, re, sqlite3, ssl, time, urllib.error, urllib.parse, urllib.request
+import concurrent.futures, fcntl, hashlib, hmac, json, os, re, sqlite3, ssl, time, urllib.error, urllib.parse, urllib.request
 import cloudif_portal_readmodel as _rm
 from contextlib import contextmanager
 from pathlib import Path
@@ -122,6 +122,24 @@ def _linked_compose_binding(con,slug):
 
 
 
+_PREVIEW_LINK_SLOT_COLUMN=None
+
+
+def _preview_source_link_row(con,slug,columns='*'):
+    # ADR-001 v2: o vinculo canonico do Preview e sempre slot=1; a tabela legada nao tem a coluna.
+    global _PREVIEW_LINK_SLOT_COLUMN
+    cols=str(columns or '*')
+    if _PREVIEW_LINK_SLOT_COLUMN is not False:
+        try:
+            row=con.execute('select '+cols+' from project_preview_source_links where project_slug=? and coalesce(slot,1)=1',(slug,)).fetchone()
+            _PREVIEW_LINK_SLOT_COLUMN=True
+            return row
+        except sqlite3.OperationalError as error:
+            if 'no such column' not in str(error):raise
+            _PREVIEW_LINK_SLOT_COLUMN=False
+    return con.execute('select '+cols+' from project_preview_source_links where project_slug=?',(slug,)).fetchone()
+
+
 def _fixed_preview_generation(slug):
     try:
         con=sqlite3.connect(DB);con.row_factory=sqlite3.Row
@@ -150,7 +168,7 @@ def _ensure_linked_compose_preview(slug,num,binding):
     data=deployed.get('data') if isinstance(deployed,dict) else {};data=data if isinstance(data,dict) else {}
     if not deployed.get('ok') or data.get('ok') is not True or str(data.get('deploy_status') or '') not in {'completed','ready'}:
         raise RuntimeError('O Komodo não conseguiu atualizar o Preview a partir do Forgejo vinculado.')
-    generation=_fixed_preview_generation(slug);_,_,npm_token=_clients();pstatus,pdata=_post('http://10.62.91.3/stage',{'public_number':int(num),'stage':'preview','number':generation},npm_token,host='cloudif-publisher.internal',timeout=300)
+    generation=_fixed_preview_generation(slug);_,_,npm_token=_clients();pstatus,pdata=_post('http://10.62.91.25:18160/stage',{'public_number':int(num),'stage':'preview','number':generation},npm_token,host='cloudif-publisher.internal',timeout=300)
     if pstatus//100!=2 or pdata.get('ok') is not True:raise RuntimeError(_publication_error('https',pdata))
     result=_linked_compose_status(slug,num,binding)
     if not result.get('healthy'):raise RuntimeError('O stack Forgejo/Komodo não ficou saudável após a atualização do Preview.')
@@ -212,7 +230,7 @@ def _create_linked_compose_homologation_candidate(slug,num,candidate,actor,progr
     if planned_commit and not hmac.compare_digest(planned_commit,source_commit):raise RuntimeError('O HEAD Forgejo mudou durante a criação do candidato; gere novamente.')
     bridge=_multiservice_bridge(slug,deployment_id,num,'homologation',candidate,trace+'-bridge')
     notify('https','Preparando URL pública de Homologação.')
-    _,_,npm_token=_clients();hstatus,hdata=_post('http://10.62.91.3/stage',{'public_number':num,'stage':'homologation','number':candidate},npm_token,host='cloudif-publisher.internal',timeout=300)
+    _,_,npm_token=_clients();hstatus,hdata=_post('http://10.62.91.25:18160/stage',{'public_number':num,'stage':'homologation','number':candidate},npm_token,host='cloudif-publisher.internal',timeout=300)
     if hstatus//100!=2 or not hdata.get('ok'):raise RuntimeError(_publication_error('https',hdata))
     ident=_stage_identity(num,'homologation',candidate)
     if not _external_ok(ident['hostname']):raise RuntimeError('Validação HTTPS externa falhou para '+ident['hostname'])
@@ -284,7 +302,7 @@ def _create_preview_runtime_homologation_candidate(slug,num,candidate,actor,user
     app_container='';source_checkout='';runtime_kind=str(source.get('runtimeKind') or '')
     if runtime_kind=='source-linked-preview':
         con=sqlite3.connect(DB);con.row_factory=sqlite3.Row
-        try:row=con.execute('select app_container,source_checkout,source_commit from project_preview_source_links where project_slug=?',(slug,)).fetchone()
+        try:row=_preview_source_link_row(con,slug,'app_container,source_checkout,source_commit')
         finally:con.close()
         if not row:raise RuntimeError('O vínculo source-linked do Preview não foi localizado.')
         app_container=str(row['app_container'] or '');source_checkout=str(row['source_checkout'] or '');registered_commit=str(row['source_commit'] or '').strip().lower()
@@ -310,7 +328,7 @@ def _create_preview_runtime_homologation_candidate(slug,num,candidate,actor,user
     deployment_id=str(deployed.get('deployment_id') or '');artifact_id='sha256:'+snapshot_digest
     bridge_result=_multiservice_bridge(slug,deployment_id,num,'homologation',candidate,trace+'-bridge')
     notify('https','Preparando URL pública de Homologação.')
-    _,_,npm_token=_clients();hstatus,hdata=_post('http://10.62.91.3/stage',{'public_number':num,'stage':'homologation','number':candidate},npm_token,host='cloudif-publisher.internal',timeout=300)
+    _,_,npm_token=_clients();hstatus,hdata=_post('http://10.62.91.25:18160/stage',{'public_number':num,'stage':'homologation','number':candidate},npm_token,host='cloudif-publisher.internal',timeout=300)
     if hstatus//100!=2 or not hdata.get('ok'):raise RuntimeError(_publication_error('https',hdata))
     ident=_stage_identity(num,'homologation',candidate)
     if not _external_ok(ident['hostname']):raise RuntimeError('Validação HTTPS externa falhou para '+ident['hostname'])
@@ -455,15 +473,20 @@ def _publish_linked_compose_homologated_candidate(slug,candidate,project,publica
     num=int(candidate['public_number']);runtime_host=(f'{num}.cloudiff.duckdns.org' if slug=='paperclip' else '')
     bridge=_multiservice_bridge(slug,deployment_id,num,'publication',publication,trace+'-bridge',runtime_host=runtime_host)
     _,_,npm_token=_clients();notify('https','Preparando URL P e domínio estável para a mesma instância homologada.')
-    pstage,pdata=_post('http://10.62.91.3/stage',{'public_number':num,'stage':'publication','number':publication},npm_token,host='cloudif-publisher.internal',timeout=300)
+    pstage,pdata=_post('http://10.62.91.25:18160/stage',{'public_number':num,'stage':'publication','number':publication},npm_token,host='cloudif-publisher.internal',timeout=300)
     if pstage//100!=2 or not pdata.get('ok'):raise RuntimeError(_publication_error('https',pdata))
     ident=_stage_identity(num,'publication',publication)
     if not _external_ok(ident['hostname']):raise RuntimeError('Validação HTTPS externa falhou para '+ident['hostname'])
     activation=_multiservice_activate_bridge(slug,num,publication,trace+'-activate')
-    pstatus,publisher=_post('http://10.62.91.3/publish',{'public_number':num,'deploy_number':int(candidate['deploy_number']),'alias':alias},npm_token,host='cloudif-publisher.internal',timeout=300)
+    pstatus,publisher=_post('http://10.62.91.25:18160/publish',{'public_number':num,'deploy_number':int(candidate['deploy_number']),'alias':alias},npm_token,host='cloudif-publisher.internal',timeout=300)
     if pstatus//100!=2 or not publisher.get('ok'):raise RuntimeError(_publication_error('https',publisher))
     stable=f'{num}.cloudiff.duckdns.org'
     if not _external_ok(stable):raise RuntimeError('Validação da URL estável falhou após ativação.')
+    commit_alias={}
+    try:
+        from cloudif_portal_commit_alias import commit_alias_safe as _commit_alias_safe
+        commit_alias=_commit_alias_safe(slug,int(publication))
+    except Exception as error:commit_alias={'ok':False,'enabled':False,'error':str(error),'secretValuesIncluded':False}
     h_number=int(candidate['candidate_number']);notify('cleanup','Retirando a rota de Homologação após validar a nova Produção.')
     h_cleanup=_publisher_delete_stage(num,'homologation',h_number,npm_token);_multiservice_deactivate_bridge(slug,deployment_id,'homologation',trace+'-deactivate-h')
     previous_dep=str((previous_production or {}).get('deploymentId') or '');previous_pub=int((previous_production or {}).get('publicationNumber') or 0)
@@ -478,7 +501,7 @@ def _publish_linked_compose_homologated_candidate(slug,candidate,project,publica
     environment_revision=int(inherited_environment.get('environmentRevision') or candidate['environment_revision'] or 0);environment_digest=str(inherited_environment.get('environmentDigest') or candidate['environment_digest'] or snapshot_digest)
     _finalize_compose_publication_db(slug,candidate,project,publication,actor,ident,artifact_id,snapshot_id,snapshot_digest,deployment_id,bridge,activation,h_cleanup,environment_revision,environment_digest)
     tenant=str(project['tenant'] if 'tenant' in project.keys() else '');queued=_enqueue_membership_reconcile(slug,actor,tenant)
-    return {'ok':True,'project':slug,'candidateNumber':int(candidate['candidate_number']),'publicationNumber':int(publication),'stageCode':ident['code'],'url':ident['url'],'stableUrl':'https://'+stable+'/','aliasUrl':('https://'+alias+'.cloudiff.duckdns.org/' if alias else ''),'artifactImageId':artifact_id,'snapshotId':snapshot_id,'snapshotDigest':snapshot_digest,'deploymentId':deployment_id,'sameArtifactAsHomologation':True,'sameSnapshotAsHomologation':True,'sameInstanceAsHomologation':True,'containersRecreated':False,'homologationStageRemoved':bool(h_cleanup.get('removed')),'environmentRevision':environment_revision,'recoveredPartialPromotion':bool(preflight.get('recoveringPartialPromotion')),'membership':{'ok':True,'mode':'compose-snapshot-promotion'},'reconcile':queued,'secretValuesIncluded':False}
+    return {'ok':True,'project':slug,'candidateNumber':int(candidate['candidate_number']),'publicationNumber':int(publication),'stageCode':ident['code'],'url':ident['url'],'stableUrl':'https://'+stable+'/','aliasUrl':('https://'+alias+'.cloudiff.duckdns.org/' if alias else ''),'artifactImageId':artifact_id,'snapshotId':snapshot_id,'snapshotDigest':snapshot_digest,'deploymentId':deployment_id,'sameArtifactAsHomologation':True,'sameSnapshotAsHomologation':True,'sameInstanceAsHomologation':True,'containersRecreated':False,'homologationStageRemoved':bool(h_cleanup.get('removed')),'environmentRevision':environment_revision,'recoveredPartialPromotion':bool(preflight.get('recoveringPartialPromotion')),'commitAlias':commit_alias,'membership':{'ok':True,'mode':'compose-snapshot-promotion'},'reconcile':queued,'secretValuesIncluded':False}
 
 def _latest_multiservice_build(slug,environment='homologation'):
     client=_multiservice_clients();url=client['buildUrl']+'/v1/projects/'+urllib.parse.quote(slug,safe='')+'/multiservice/latest?'+urllib.parse.urlencode({'environment':environment})
@@ -581,14 +604,16 @@ def _multiservice_preview_profile(slug):
 
 def _ensure_multiservice_preview(slug,num,user):
     profile=_multiservice_preview_profile(slug);client=_multiservice_preview_client();actor=str(user.get('username') or 'portal');groups=[str(x) for x in (user.get('groups') or [])]
-    common={'build_job_id':profile['build']['job_id'],'ttl_seconds':7200,'actor_user':actor,'actor_groups':groups,'runtime_variables':profile['runtime_variables'],'generated_secrets':profile['generated_secrets'],'dependencies':profile['dependencies']}
+    # W main (canonico): preview_kind=main nao tem TTL e fica vinculado ao main; o contrato
+    # CONTRATO-PREVIEWS-20261221 ignora ttl_seconds para main (enviado por compatibilidade).
+    common={'build_job_id':profile['build']['job_id'],'preview_kind':'main','source_branch':'main','ttl_seconds':0,'actor_user':actor,'actor_groups':groups,'runtime_variables':profile['runtime_variables'],'generated_secrets':profile['generated_secrets'],'dependencies':profile['dependencies']}
     status,plan=_bearer_json('POST',client['url']+'/v1/plan',client['token'],common,timeout=90)
     if status!=200 or plan.get('ok') is not True:raise RuntimeError('Não foi possível planejar o Preview multissserviço.')
     create={**common,'preview_plan_digest':str(plan.get('preview_plan_digest') or '')};status,result=_bearer_json('POST',client['url']+'/v1/previews',client['token'],create,timeout=300)
     if status not in {200,201} or result.get('ok') is not True:raise RuntimeError('Não foi possível criar o Preview multissserviço.')
     preview_id=str(result.get('preview_id') or '');bridge_payload={'preview_id':preview_id,'public_number':int(num),'workspace_number':1,'actor_user':actor,'actor_groups':groups};status,bridge=_bearer_json('POST',client['url']+'/v1/workspace-bridges',client['token'],bridge_payload,timeout=120)
     if status not in {200,201} or bridge.get('ok') is not True:raise RuntimeError('Não foi possível atualizar o endereço W1 do Preview.')
-    ident=_stage_identity(num,'preview',1);_,_,npm_token=_clients();pstatus,pdata=_post('http://10.62.91.3/stage',{'public_number':int(num),'stage':'preview','number':1},npm_token,host='cloudif-publisher.internal',timeout=300)
+    ident=_stage_identity(num,'preview',1);_,_,npm_token=_clients();pstatus,pdata=_post('http://10.62.91.25:18160/stage',{'public_number':int(num),'stage':'preview','number':1},npm_token,host='cloudif-publisher.internal',timeout=300)
     if pstatus//100!=2 or pdata.get('ok') is not True:raise RuntimeError(_publication_error('https',pdata))
     return {'ok':True,'configured':True,'project':slug,'public_number':int(num),'generation':1,'stageCode':'W1','hostname':ident['hostname'],'url':ident['url'],'previewId':preview_id,'buildJobId':profile['build']['job_id'],'bridge':bridge.get('bridge'),'previousPreviewId':bridge.get('previous_preview_id') or '','runtimeKind':'multiservice','mongoEphemeral':bool(profile['dependencies']),'generatedSecretsEphemeral':True,'secretValuesIncluded':False}
 
@@ -722,7 +747,7 @@ def _number(con,slug):
 
 def _clients():
     k=_env('/etc/cloudif/komodo-publication-client.env'); n=_env('/etc/cloudif/npm-publisher-client.env')
-    ku=(k.get('KOMODO_PUBLICATION_URL') or 'http://10.62.91.2:18098').rstrip('/'); kt=k.get('KOMODO_PUBLICATION_TOKEN','')
+    ku=(k.get('KOMODO_PUBLICATION_URL') or 'http://10.62.91.26:18098').rstrip('/'); kt=k.get('KOMODO_PUBLICATION_TOKEN','')
     nt=n.get('NPM_PUBLISHER_TOKEN','')
     if not kt or not nt: raise RuntimeError('Credenciais internas de publicação ausentes.')
     return ku,kt,nt
@@ -899,7 +924,7 @@ def _source_link_preview_status(slug,num,row):
         try:external_ok=_external_ok(ident['hostname'])
         except Exception:external_ok=False
     containers=[x for x in (str(row.get('app_container') or ''),str(row.get('gateway_container') or '')) if x]
-    return {'ok':True,'configured':True,'project':slug,'public_number':int(num),'generation':generation,'stageCode':ident['code'],'url':ident['url'],'hostname':ident['hostname'],'healthy':bool(external_ok),'status':status or 'unknown','container':str(row.get('gateway_container') or ''),'containers':containers,'bridge':str(row.get('gateway_container') or ''),'runtimeKind':'source-linked-preview','sourceMode':'project-preview-source-link','sourceCommit':str(row.get('source_commit') or ''),'sourceRepo':str(row.get('source_repo') or ''),'sourceBranch':str(row.get('source_branch') or ''),'git':{'ok':bool(row.get('source_commit')),'remoteAvailable':True,'status':'linked','message':str(row.get('message') or 'Preview vinculado por infraestrutura.'),'head':str(row.get('source_commit') or '')},'dataIsolated':bool(row.get('data_isolated')),'sourceBindReadonly':bool(row.get('source_bind_readonly')),'httpsVerified':bool(external_ok),'secretValuesIncluded':False,'secretReferencesIncluded':False}
+    return {'ok':True,'configured':True,'project':slug,'public_number':int(num),'generation':generation,'stageCode':ident['code'],'url':ident['url'],'hostname':ident['hostname'],'healthy':bool(external_ok),'status':status or 'unknown','container':str(row.get('gateway_container') or ''),'containers':containers,'bridge':str(row.get('gateway_container') or ''),'runtimeKind':'source-linked-preview','sourceMode':'project-preview-source-link','sourceCommit':str(row.get('source_commit') or ''),'sourceRepo':str(row.get('source_repo') or ''),'sourceBranch':str(row.get('source_branch') or ''),'branch':str(row.get('source_branch') or ''),'git':{'ok':bool(row.get('source_commit')),'remoteAvailable':True,'status':'linked','branch':str(row.get('source_branch') or ''),'message':str(row.get('message') or 'Preview vinculado por infraestrutura.'),'head':str(row.get('source_commit') or '')},'dataIsolated':bool(row.get('data_isolated')),'sourceBindReadonly':bool(row.get('source_bind_readonly')),'httpsVerified':bool(external_ok),'secretValuesIncluded':False,'secretReferencesIncluded':False}
 
 
 def preview_status(slug,user):
@@ -908,7 +933,7 @@ def preview_status(slug,user):
     if not allowed:con.close();raise PermissionError('Projeto não encontrado ou sem permissão.')
     num=_number(con,slug);linked=_linked_compose_binding(con,slug) if _is_linked_compose_project(slug) else None;source_link=None
     try:
-        row=con.execute('select * from project_preview_source_links where project_slug=?',(slug,)).fetchone();source_link=dict(row) if row else None
+        row=_preview_source_link_row(con,slug);source_link=dict(row) if row else None
     except sqlite3.Error:source_link=None
     con.close()
     if linked:return _linked_compose_status(slug,num,linked)
@@ -958,7 +983,7 @@ def ensure_preview(slug,user):
             data=_runtime_preview(slug,num,'ensure',{'actor':user.get('username') or 'portal','environment_revision':int(runtime['environmentRevision']),'environment_digest':str(runtime['environmentDigest']),'environment_variables':values},240)
         finally:
             if isinstance(values,dict):values.clear();runtime['values']={}
-        ident=_stage_identity(num,'preview',int(data.get('generation') or 1));_,_,nt=_clients();status,pub=_post('http://10.62.91.3/stage',{'public_number':num,'stage':'preview','number':int(data.get('generation') or 1)},nt,host='cloudif-publisher.internal',timeout=300)
+        ident=_stage_identity(num,'preview',int(data.get('generation') or 1));_,_,nt=_clients();status,pub=_post('http://10.62.91.25:18160/stage',{'public_number':num,'stage':'preview','number':int(data.get('generation') or 1)},nt,host='cloudif-publisher.internal',timeout=300)
         if status//100!=2 or not pub.get('ok'):raise RuntimeError(_publication_error('https',pub))
         data.update({'url':ident['url'],'hostname':ident['hostname'],'stageCode':ident['code'],'publisher':{'ok':True}});return data
 
@@ -1068,6 +1093,330 @@ def runtime_diagnostic_target(slug,user,environment='preview'):
     return result
 
 
+_PREVIEW_BRANCHES_CACHE={}
+_PREVIEW_BRANCHES_TTL=max(30,int(os.environ.get('CLOUDIF_PREVIEW_BRANCHES_TTL') or 300))
+_PREVIEW_BRANCHES_STALE=max(_PREVIEW_BRANCHES_TTL,int(os.environ.get('CLOUDIF_PREVIEW_BRANCHES_STALE') or 21600))
+_PREVIEW_FORGEJO_TIMEOUT=max(5.0,float(os.environ.get('CLOUDIF_PREVIEW_FORGEJO_TIMEOUT') or 25))
+_PREVIEW_FORGEJO_BUDGET=max(10.0,float(os.environ.get('CLOUDIF_PREVIEW_FORGEJO_BUDGET') or 40))
+_PREVIEW_BRANCH_RE=re.compile(r'[A-Za-z0-9][A-Za-z0-9._/-]{0,119}')
+
+
+def _preview_branch_valid(branch):
+    name=str(branch or '').strip()
+    if not name or not _PREVIEW_BRANCH_RE.fullmatch(name):return False
+    if '..' in name or name.startswith('-') or name.endswith('/') or name.endswith('.lock') or '//' in name:return False
+    if re.search(r'[\s~^:?*\[\\]',name):return False
+    return True
+
+
+def _forgejo_credentials_read():
+    for path in ('/etc/cloudif/portal-forgejo-read.env','/etc/cloudif/provision.env','/etc/cloudif/cloudif-integrations.env'):
+        try:data=_env(path)
+        except Exception:continue
+        url=str(data.get('FORGEJO_URL') or data.get('GITEA_URL') or '').strip().rstrip('/')
+        token=str(data.get('FORGEJO_TOKEN') or data.get('GITEA_TOKEN') or '').strip()
+        if url.startswith('http') and token:return url,token
+    return '',''
+
+
+def _forgejo_repo_branches(repo,url,token,timeout=None):
+    repo=str(repo or '').strip().strip('/');items=[]
+    if not repo or not url or not token:return items
+    timeout=float(timeout or _PREVIEW_FORGEJO_TIMEOUT);page_size=100
+    seen=set()
+    for page in (1,2):
+        api=url+'/api/v1/repos/'+repo+'/branches?limit='+str(page_size)+'&page='+str(page)
+        request=urllib.request.Request(api,headers={'Authorization':'token '+token,'Accept':'application/json'})
+        try:
+            with urllib.request.urlopen(request,timeout=timeout) as response:
+                payload=json.loads(response.read().decode('utf-8','ignore') or '[]')
+        except Exception as exc:
+            # 404 = repositorio nao existe no Forgejo (ex.: fonte GitHub); nao e falha de leitura
+            if getattr(exc,"code",None)==404:return None
+            break
+        if not isinstance(payload,list) or not payload:break
+        for entry in payload:
+            if not isinstance(entry,dict):continue
+            name=str(entry.get('name') or '').strip()
+            if not name or name in seen:continue
+            seen.add(name);commit=entry.get('commit') if isinstance(entry.get('commit'),dict) else {}
+            items.append({'name':name,'repo':repo,'commit':str(commit.get('id') or ''),'updated_at':str(commit.get('timestamp') or '')})
+        if len(payload)<page_size:break
+    return items
+
+
+def _local_git_branches(paths,timeout=6):
+    import subprocess
+    items=[];seen=set()
+    for value in paths:
+        path=str(value or '').strip()
+        if not path:continue
+        base=Path(path)
+        if not (base/'.git').exists():continue
+        try:
+            proc=subprocess.run(['git','-C',str(base),'for-each-ref','--format=%(refname:short)|%(objectname)','refs/heads','refs/remotes/origin'],stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,text=True,timeout=timeout)
+        except Exception:continue
+        if proc.returncode!=0:continue
+        for line in (proc.stdout or '').splitlines():
+            name,_,commit=line.partition('|')
+            name=str(name or '').strip()
+            if name.startswith('origin/'):name=name[len('origin/'):]
+            if not name or name=='HEAD' or name in seen or not _preview_branch_valid(name):continue
+            seen.add(name);items.append({'name':name,'repo':str(base),'commit':str(commit or '').strip(),'updated_at':''})
+    return items
+
+
+def _preview_branch_repos(project,link):
+    repos=[]
+    match=re.search(r'/git/([^/]+/[^/]+?)(?:\.git)?/?$',str((project or {}).get('repo_url') or ''))
+    url_repo=match.group(1) if match else ''
+    for value in ((link or {}).get('source_repo'),(project or {}).get('repo_name')):
+        candidate=str(value or '').strip().strip('/')
+        # `projects.repo_name` costuma vir só com o nome ('cloudif-paperclip'); o dono está no
+        # `repo_url` (/git/<owner>/<repo>). Sem owner/repo o Forgejo devolve 404 e a listagem de
+        # branches de todo projeto não-sgrep caía no fallback 'main'.
+        if candidate and '/' not in candidate and url_repo and url_repo.split('/')[-1]==candidate:
+            candidate=url_repo
+        if candidate and '/' in candidate and candidate not in repos:repos.append(candidate)
+    if not repos and url_repo:repos.append(url_repo)
+    for repo in list(repos):
+        owner,_,name=repo.partition('/')
+        if owner and name.endswith('-deploy'):
+            mirror=owner+'/'+name[:-len('-deploy')]+'-github-mirror'
+            if mirror not in repos:repos.append(mirror)
+    return repos
+
+
+import urllib.error as _preview_urlerror
+import threading as _preview_threading
+
+_PREVIEW_BRANCHES_REFRESHING=set()
+_PREVIEW_BRANCHES_REFRESH_LOCK=_preview_threading.Lock()
+
+
+def _preview_branches_cache_store(repo,items):
+    _PREVIEW_BRANCHES_CACHE[repo]=(time.time(),[dict(x) for x in items])
+
+
+def _preview_branches_refresh_async(repos,url,token):
+    for repo in list(dict.fromkeys(repos or [])):
+        with _PREVIEW_BRANCHES_REFRESH_LOCK:
+            if repo in _PREVIEW_BRANCHES_REFRESHING:continue
+            _PREVIEW_BRANCHES_REFRESHING.add(repo)
+        def work(repo=repo):
+            try:
+                items=_forgejo_repo_branches(repo,url,token,timeout=min(_PREVIEW_FORGEJO_TIMEOUT,10.0))
+                if items:_preview_branches_cache_store(repo,items)
+            except Exception:pass
+            finally:
+                with _PREVIEW_BRANCHES_REFRESH_LOCK:_PREVIEW_BRANCHES_REFRESHING.discard(repo)
+        _preview_threading.Thread(target=work,daemon=True).start()
+
+
+def _forgejo_branch_map(url, token, repo):
+    request = urllib.request.Request(
+        url + '/api/v1/repos/' + repo + '/branches?limit=200',
+        headers={'Authorization': 'token ' + token, 'Accept': 'application/json'},
+        method='GET')
+    with urllib.request.urlopen(request, timeout=20) as response:
+        data = json.loads(response.read().decode('utf-8') or '[]')
+    result = {}
+    for item in data if isinstance(data, list) else []:
+        name = str((item or {}).get('name') or '').strip()
+        if name:
+            result[name] = str(((item or {}).get('commit') or {}).get('id') or '')
+    return result
+
+
+def _forgejo_mirror_updated(url, token, repo):
+    request = urllib.request.Request(
+        url + '/api/v1/repos/' + repo,
+        headers={'Authorization': 'token ' + token, 'Accept': 'application/json'},
+        method='GET')
+    with urllib.request.urlopen(request, timeout=20) as response:
+        data = json.loads(response.read().decode('utf-8') or '{}')
+    return str((data or {}).get('mirror_updated') or '')
+
+
+def preview_sync_mirror(slug,user):
+    con=sqlite3.connect(DB);con.row_factory=sqlite3.Row;_ensure_schema(con)
+    try:
+        project=_project_allowed(con,slug,user)
+        if project is None:
+            if not _can_homologate(con,slug,user):raise PermissionError('Projeto n\u00e3o encontrado ou sem permiss\u00e3o.')
+            project=con.execute('select * from projects where slug=?',(slug,)).fetchone()
+        if project is None:raise PermissionError('Projeto n\u00e3o encontrado ou sem permiss\u00e3o.')
+        num=_number(con,slug)
+        try:
+            row=_preview_source_link_row(con,slug);link=dict(row) if row else None
+        except sqlite3.Error:link=None
+    finally:con.close()
+    project=dict(project);repos=_preview_branch_repos(project,link)
+    url,token=_forgejo_credentials_read()
+    if not url or not token:raise RuntimeError('forgejo_credentials_missing')
+    before={}
+    for repo in repos:
+        try:before[repo]=_forgejo_branch_map(url,token,repo)
+        except Exception:before[repo]={}
+    mirror_before={}
+    for repo in repos:
+        try:mirror_before[repo]=_forgejo_mirror_updated(url,token,repo)
+        except Exception:mirror_before[repo]=''
+    results=[]
+    for repo in repos:
+        status=0
+        request=urllib.request.Request(url+'/api/v1/repos/'+repo+'/mirror-sync',data=b'{}',method='POST',headers={'Authorization':'token '+token,'Accept':'application/json'})
+        try:
+            with urllib.request.urlopen(request,timeout=20) as response:status=response.status
+        except _preview_urlerror.HTTPError as exc:status=exc.code
+        except Exception:status=0
+        ok=200<=status<300
+        if ok:_PREVIEW_BRANCHES_CACHE.pop(repo,None)
+        results.append({'repo':repo,'status':status,'ok':ok})
+    time.sleep(2)
+    after={}
+    for repo in repos:
+        try:after[repo]=_forgejo_branch_map(url,token,repo)
+        except Exception:after[repo]=before.get(repo,{})
+    waited=2
+    added=[];updated=[];removed=[]
+    for repo in repos:
+        old=before.get(repo,{});new=after.get(repo,{})
+        added.extend(sorted(set(new)-set(old)))
+        removed.extend(sorted(set(old)-set(new)))
+        updated.extend(sorted(name for name in set(new)&set(old) if new[name]!=old[name]))
+    total=sum(len(value) for value in after.values())
+    return {'ok':any(item.get('ok') for item in results),'project':slug,'public_number':int(num),
+            'repositories':results,'added':added,'updated':updated,'removed':removed,'total':total,
+            'waitedSeconds':waited,'cacheCleared':True,'secretValuesReturned':False}
+
+
+def preview_branches(slug,user,live=False):
+    con=sqlite3.connect(DB);con.row_factory=sqlite3.Row;_ensure_schema(con)
+    try:
+        project=_project_allowed(con,slug,user)
+        if project is None:
+            if not _can_homologate(con,slug,user):raise PermissionError('Projeto não encontrado ou sem permissão.')
+            project=con.execute('select * from projects where slug=?',(slug,)).fetchone()
+        if project is None:raise PermissionError('Projeto não encontrado ou sem permissão.')
+        num=_number(con,slug)
+        try:
+            row=_preview_source_link_row(con,slug);link=dict(row) if row else None
+        except sqlite3.Error:link=None
+    finally:con.close()
+    project=dict(project);current=str((link or {}).get('source_branch') or '').strip();repos=_preview_branch_repos(project,link)
+    branches=[];source=''
+    if not link:
+        try:
+            agent=_runtime_preview(slug,num,'branches',{},timeout=20);items=[]
+            for entry in (agent.get('branches') or []):
+                if isinstance(entry,dict):
+                    name=str(entry.get('name') or '').strip()
+                    if name:items.append({'name':name,'repo':str(entry.get('repo') or ''),'commit':str(entry.get('commit') or ''),'updated_at':str(entry.get('updated_at') or '')})
+                elif isinstance(entry,str) and entry.strip():items.append({'name':entry.strip(),'repo':'','commit':'','updated_at':''})
+            if items:branches=items;source='komodo-agent'
+        except Exception:pass
+    degraded=False
+    if not branches:
+        url,token=_forgejo_credentials_read()
+        if url and token:
+            now=time.time();fresh={};missing=[];refresh=[];unavailable=set()
+            for repo in repos:
+                cached=_PREVIEW_BRANCHES_CACHE.get(repo)
+                if not live and cached and now-cached[0]<_PREVIEW_BRANCHES_STALE:
+                    fresh[repo]=[dict(x) for x in cached[1]]
+                    if now-cached[0]>=_PREVIEW_BRANCHES_TTL:refresh.append(repo)
+                else:
+                    missing.append(repo)
+            if missing:
+                try:
+                    with concurrent.futures.ThreadPoolExecutor(max_workers=min(4,len(missing))) as pool:
+                        futures={pool.submit(_forgejo_repo_branches,repo,url,token,min(_PREVIEW_FORGEJO_TIMEOUT,10.0)):repo for repo in missing}
+                        for future in concurrent.futures.as_completed(futures,timeout=min(_PREVIEW_FORGEJO_BUDGET,12.0)):
+                            repo=futures[future]
+                            try:items=future.result()
+                            except Exception:items=[]
+                            if items is None:
+                                unavailable.add(repo);continue
+                            if items:
+                                fresh[repo]=items;_preview_branches_cache_store(repo,items)
+                except Exception:pass
+                refresh.extend([repo for repo in missing if repo not in fresh and repo not in unavailable])
+            _preview_branches_refresh_async(refresh,url,token)
+            known=set()
+            for repo in repos:
+                if repo in unavailable:continue
+                items=fresh.get(repo) or []
+                if not items:degraded=True;continue
+                for entry in items:
+                    if entry.get('name') in known:continue
+                    known.add(entry.get('name'));branches.append(dict(entry))
+            if branches:source='forgejo'
+    if not branches:
+        paths=[str((link or {}).get('source_checkout') or ''),'/srv/cloudif/'+slug,'/srv/cloudif/'+slug+'/preview']
+        try:
+            for extra in sorted(Path('/srv/cloudif').glob('.dev03-quarantine-*/'+slug+'*')):paths.extend([str(extra),str(extra/'preview')])
+        except Exception:pass
+        items=_local_git_branches(paths)
+        if items:branches=items;source='git-local'
+    by_name={}
+    for entry in branches:
+        if not isinstance(entry,dict):continue
+        name=str(entry.get('name') or '').strip()
+        if not name or name in by_name:continue
+        by_name[name]={'name':name,'repo':str(entry.get('repo') or ''),'commit':str(entry.get('commit') or ''),'updated_at':str(entry.get('updated_at') or '')}
+    if current and current not in by_name:
+        by_name[current]={'name':current,'repo':repos[0] if repos else '','commit':str((link or {}).get('source_commit') or ''),'updated_at':''}
+        source=source or 'source-link'
+    if not by_name:
+        by_name['main']={'name':'main','repo':repos[0] if repos else '','commit':'','updated_at':''};source='fallback'
+    listing=list(by_name.values())
+    for entry in listing:entry['current']=bool(current) and entry['name']==current
+    listing.sort(key=lambda item:(0 if item.get('current') else 1,0 if item.get('name')=='main' else 1,str(item.get('name') or '')))
+    result={'ok':True,'project':slug,'public_number':int(num),'currentBranch':current,'source':source or 'fallback','repositories':repos,'branches':listing,'secretValuesIncluded':False}
+    if degraded:
+        result['degraded']=True;result['warning']='Não foi possível consultar o repositório agora; a lista de branches pode estar incompleta.'
+    return result
+
+
+def preview_set_branch(slug,user,branch):
+    branch=str(branch or '').strip()
+    # P1-C: admissão por permissão de escrita no projeto (fail-closed), antes de qualquer troca.
+    try:
+        import preview_slots as _pv_slots
+        _pv_con=sqlite3.connect(DB,timeout=5);_pv_con.row_factory=sqlite3.Row
+        try:
+            _pv_slots._require_write(_pv_slots.project_access(_pv_con,slug,user))
+        finally:
+            _pv_con.close()
+    except ImportError:
+        pass
+    except PermissionError:
+        raise
+    except Exception as _pv_exc:
+        if getattr(_pv_exc,'code','')=='preview_slot_forbidden':
+            raise PermissionError(str(_pv_exc)) from _pv_exc
+        raise
+    if not _preview_branch_valid(branch):raise ValueError('Nome de branch inválido.')
+    listing=preview_branches(slug,user,live=True)  # higiene: valida branch ao vivo no Forgejo (ignora cache stale)
+    names=[str(entry.get('name') or '') for entry in listing.get('branches') or []]
+    if branch not in names:
+        if listing.get('degraded'):raise RuntimeError('Não foi possível consultar o repositório agora para validar a branch; tente novamente. Nada foi modificado.')
+        raise ValueError('A branch '+branch+' não existe no repositório deste projeto.')
+    if branch==str(listing.get('currentBranch') or ''):
+        return {'ok':True,'project':slug,'branch':branch,'currentBranch':branch,'applied':False,'unchanged':True,'message':'A branch '+branch+' já é a exibida no Preview.','secretValuesIncluded':False}
+    con=sqlite3.connect(DB);con.row_factory=sqlite3.Row;_ensure_schema(con)
+    try:
+        num=_number(con,slug)
+        try:linked=con.execute('select 1 from project_preview_source_links where project_slug=?',(slug,)).fetchone()
+        except sqlite3.Error:linked=None
+    finally:con.close()
+    if linked:
+        raise RuntimeError('Este Preview é vinculado a um código já publicado (source-linked) e a troca de branch exige rematerialização pelo pipeline de publicação (build + stage); o Portal não altera essa origem. Nada foi modificado.')
+    data=_runtime_preview(slug,num,'branch',{'branch':branch,'actor':str(user.get('username') or 'portal')},timeout=300)
+    return {'ok':True,'project':slug,'branch':branch,'currentBranch':branch,'applied':True,'agent':data,'secretValuesIncluded':False}
+
+
 def recreate_preview(slug,user,source='production'):
     source=str(source or '').strip().lower()
     if source not in {'production','template'}:raise ValueError('Origem de Preview inválida.')
@@ -1081,7 +1430,7 @@ def recreate_preview(slug,user,source='production'):
     finally:
         if isinstance(values,dict):values.clear();runtime['values']={}
     if status//100!=2 or not data.get('ok'):raise RuntimeError(_publication_error('preview',data))
-    generation=int(data.get('generation') or 1);pstatus,pdata=_post('http://10.62.91.3/stage',{'public_number':num,'stage':'preview','number':generation},nt,host='cloudif-publisher.internal',timeout=300)
+    generation=int(data.get('generation') or 1);pstatus,pdata=_post('http://10.62.91.25:18160/stage',{'public_number':num,'stage':'preview','number':generation},nt,host='cloudif-publisher.internal',timeout=300)
     if pstatus//100!=2 or not pdata.get('ok'):raise RuntimeError(_publication_error('https',pdata))
     data.update({'url':_stage_identity(num,'preview',generation)['url'],'stageCode':'W'+str(generation)});return data
 
@@ -1108,7 +1457,7 @@ def _create_multiservice_homologation_candidate(slug,num,candidate,actor,progres
     artifact_id,apps=_multiservice_artifact_identity(plan);deployment_id=str(deployed['deployment_id'])
     bridge=_multiservice_bridge(slug,deployment_id,num,'homologation',candidate,trace+'-bridge')
     notify('https','Preparando URL pública de Homologação.')
-    _,_,npm_token=_clients();hstatus,hdata=_post('http://10.62.91.3/stage',{'public_number':num,'stage':'homologation','number':candidate},npm_token,host='cloudif-publisher.internal',timeout=300)
+    _,_,npm_token=_clients();hstatus,hdata=_post('http://10.62.91.25:18160/stage',{'public_number':num,'stage':'homologation','number':candidate},npm_token,host='cloudif-publisher.internal',timeout=300)
     if hstatus//100!=2 or not hdata.get('ok'):raise RuntimeError(_publication_error('https',hdata))
     ident=_stage_identity(num,'homologation',candidate)
     if not _external_ok(ident['hostname']):raise RuntimeError('Validação HTTPS externa falhou para '+ident['hostname'])
@@ -1220,20 +1569,25 @@ def _publish_multiservice_homologated_candidate(slug,candidate,project,publicati
     deployment_id=str(deployed['deployment_id']);num=int(candidate['public_number'])
     bridge=_multiservice_bridge(slug,deployment_id,num,'publication',publication,trace+'-bridge')
     _,_,npm_token=_clients();notify('https','Preparando URL P e domínio estável.')
-    pstage,pdata=_post('http://10.62.91.3/stage',{'public_number':num,'stage':'publication','number':publication},npm_token,host='cloudif-publisher.internal',timeout=300)
+    pstage,pdata=_post('http://10.62.91.25:18160/stage',{'public_number':num,'stage':'publication','number':publication},npm_token,host='cloudif-publisher.internal',timeout=300)
     if pstage//100!=2 or not pdata.get('ok'):raise RuntimeError(_publication_error('https',pdata))
     ident=_stage_identity(num,'publication',publication)
     if not _external_ok(ident['hostname']):raise RuntimeError('Validação HTTPS externa falhou para '+ident['hostname'])
     activation=_multiservice_activate_bridge(slug,num,publication,trace+'-activate')
-    pstatus,publisher=_post('http://10.62.91.3/publish',{'public_number':num,'deploy_number':int(candidate['deploy_number']),'alias':alias},npm_token,host='cloudif-publisher.internal',timeout=300)
+    pstatus,publisher=_post('http://10.62.91.25:18160/publish',{'public_number':num,'deploy_number':int(candidate['deploy_number']),'alias':alias},npm_token,host='cloudif-publisher.internal',timeout=300)
     if pstatus//100!=2 or not publisher.get('ok'):raise RuntimeError(_publication_error('https',publisher))
     stable=f'{num}.cloudiff.duckdns.org'
     if not _external_ok(stable):raise RuntimeError('Validação da URL estável falhou após ativação.')
+    commit_alias={}
+    try:
+        from cloudif_portal_commit_alias import commit_alias_safe as _commit_alias_safe
+        commit_alias=_commit_alias_safe(slug,int(publication))
+    except Exception as error:commit_alias={'ok':False,'enabled':False,'error':str(error),'secretValuesIncluded':False}
     now=_now();con=sqlite3.connect(DB);con.row_factory=sqlite3.Row;_ensure_schema(con)
     sql="insert into production_releases(project_slug,public_number,publication_number,candidate_number,deploy_number,stage_code,hostname,stable_hostname,artifact_image_id,status,is_active,environment_revision,environment_digest,created_by,created_at,published_at) values(?,?,?,?,?,?,?,?,?,'published',1,?,?,?,?,?)"
     con.execute('update production_releases set is_active=0 where project_slug=?',(slug,))
     con.execute(sql,(slug,num,publication,int(candidate['candidate_number']),int(candidate['deploy_number']),ident['code'],ident['hostname'],stable,artifact_id,int(summary.get('environmentRevision') or 0),str(summary.get('environmentDigest') or ''),actor,now,now))
-    detail={'runtimeKind':'multiservice','stageCode':ident['code'],'publicationHostname':ident['hostname'],'candidateNumber':int(candidate['candidate_number']),'publicationNumber':publication,'artifactImageId':artifact_id,'buildJobId':job,'homologationDeploymentId':str(meta.get('homologationDeploymentId') or ''),'productionDeploymentId':deployment_id,'applications':apps,'bridge':str(bridge.get('bridge') or ''),'activeAlias':str(activation.get('active_alias') or ''),'sameArtifactAsHomologation':True,'secretValuesIncluded':False}
+    detail={'runtimeKind':'multiservice','stageCode':ident['code'],'publicationHostname':ident['hostname'],'candidateNumber':int(candidate['candidate_number']),'publicationNumber':publication,'artifactImageId':artifact_id,'buildJobId':job,'homologationDeploymentId':str(meta.get('homologationDeploymentId') or ''),'productionDeploymentId':deployment_id,'applications':apps,'bridge':str(bridge.get('bridge') or ''),'activeAlias':str(activation.get('active_alias') or ''),'sameArtifactAsHomologation':True,'commitAlias':commit_alias,'secretValuesIncluded':False}
     con.execute('update project_publications set is_active=0 where project_slug=?',(slug,));existing=con.execute('select id from project_publications where project_slug=? and deploy_number=?',(slug,int(candidate['deploy_number']))).fetchone()
     if existing:
         con.execute("update project_publications set version=?,commit_sha=?,stable_hostname=?,version_hostname=?,status='published',is_active=1,published_at=?,message=?,detail_json=? where id=?",(ident['code'],str(candidate['commit_sha']),stable,ident['hostname'],now,'Publicada após homologação '+str(candidate['stage_code']),json.dumps(detail,ensure_ascii=False),existing['id']))
@@ -1268,9 +1622,9 @@ def publish_homologated_candidate(slug,candidate_number,user,progress=None,publi
     if rstatus//100!=2 or not released.get('ok'):raise RuntimeError(str(released.get('message') or _publication_error('promote',released)))
     if not str(released.get('artifactImageId') or '') or str(released.get('artifactImageId'))!=str(candidate['artifact_image_id']):raise RuntimeError('O digest publicado não corresponde ao artefato homologado.')
     notify('https','Ativando URL de Publicação e domínio estável.')
-    pstage,pdata=_post('http://10.62.91.3/stage',{'public_number':num,'stage':'publication','number':publication},nt,host='cloudif-publisher.internal',timeout=300)
+    pstage,pdata=_post('http://10.62.91.25:18160/stage',{'public_number':num,'stage':'publication','number':publication},nt,host='cloudif-publisher.internal',timeout=300)
     if pstage//100!=2 or not pdata.get('ok'):raise RuntimeError(_publication_error('https',pdata))
-    pstatus,publisher=_post('http://10.62.91.3/publish',{'public_number':num,'deploy_number':int(candidate['deploy_number']),'alias':alias},nt,host='cloudif-publisher.internal',timeout=300)
+    pstatus,publisher=_post('http://10.62.91.25:18160/publish',{'public_number':num,'deploy_number':int(candidate['deploy_number']),'alias':alias},nt,host='cloudif-publisher.internal',timeout=300)
     if pstatus//100!=2 or not publisher.get('ok'):raise RuntimeError(_publication_error('https',publisher))
     ident=_stage_identity(num,'publication',publication);stable=f'{num}.cloudiff.duckdns.org';now=_now();con=sqlite3.connect(DB);con.row_factory=sqlite3.Row;_ensure_schema(con)
     con.execute('update production_releases set is_active=0 where project_slug=?',(slug,));con.execute('''insert into production_releases(project_slug,public_number,publication_number,candidate_number,deploy_number,stage_code,hostname,stable_hostname,artifact_image_id,status,is_active,environment_revision,environment_digest,created_by,created_at,published_at) values(?,?,?,?,?,?,?,?,?,'published',1,?,?,?,?,?)''',(slug,num,publication,int(candidate_number),int(candidate['deploy_number']),ident['code'],ident['hostname'],stable,str(candidate['artifact_image_id']),int(runtime['environmentRevision']),str(runtime['environmentDigest']),actor,now,now))
@@ -1288,18 +1642,28 @@ def publish_homologated_candidate(slug,candidate_number,user,progress=None,publi
 def _historical_release_runtime_state(slug,row,detail):
     if int(row.get('is_active') or 0)==1:
         return {'state':'active','online':True,'healthy':True,'canStart':False,'canStop':False}
+    archived=str(row.get('status') or '')=='archived'
     kind=str((detail or {}).get('runtimeKind') or '')
     if kind in {'multiservice','compose-snapshot'}:
         deployment_id=str((detail or {}).get('productionDeploymentId') or '')
         if not re.fullmatch(r'dep_[a-f0-9]{24}',deployment_id):return {'state':'offline','online':False,'healthy':False,'canStart':False,'canStop':False,'reason':'runtime-metadata-missing'}
+        snapshot_id=str((detail or {}).get('composeSnapshotId') or '');snapshot_digest=str((detail or {}).get('snapshotDigest') or '')
+        snapshot_ready=bool(re.fullmatch(r'snap_[a-f0-9]{24}',snapshot_id) and re.fullmatch(r'[a-f0-9]{64}',snapshot_digest))
+        if archived and kind=='compose-snapshot' and not snapshot_ready:
+            return {'state':'deleted' if (detail or {}).get('runtimeDeletedAt') else 'offline','online':False,'healthy':False,'canStart':False,'canStop':False,'reason':'runtime-metadata-missing','deploymentId':deployment_id}
         try:
             base,token=_executor_runtime_client();status,data=_bearer_json('GET',base+'/v1/deployments/'+urllib.parse.quote(deployment_id,safe=''),token,timeout=15)
-            if status!=200 or not isinstance(data,dict) or data.get('ok') is not True:return {'state':'attention','online':False,'healthy':False,'canStart':True,'canStop':False,'deploymentId':deployment_id}
+            if status!=200 or not isinstance(data,dict) or data.get('ok') is not True:return {'state':'attention','online':False,'healthy':False,'canStart':not (archived and kind=='compose-snapshot' and not snapshot_ready),'canStop':False,'deploymentId':deployment_id}
             runtime_status=str(data.get('status') or '')
             online=runtime_status in {'rollback_ready','running'}
-            return {'state':'online' if online else ('deleted' if runtime_status in {'removed','deleted'} else 'offline'),'online':online,'healthy':online,'canStart':not online,'canStop':online,'canDelete':(not online and runtime_status not in {'removed','deleted'} and kind=='compose-snapshot' and bool((detail or {}).get('composeSnapshotId'))),'deploymentId':deployment_id,'runtimeStatus':runtime_status}
+            can_start=not online and (not archived or kind=='multiservice' or snapshot_ready)
+            return {'state':'online' if online else ('deleted' if runtime_status in {'removed','deleted'} else 'offline'),'online':online,'healthy':online,'canStart':can_start,'canStop':online,'canDelete':(not online and runtime_status not in {'removed','deleted'} and kind=='compose-snapshot' and bool((detail or {}).get('composeSnapshotId'))),'deploymentId':deployment_id,'runtimeStatus':runtime_status}
         except Exception:
-            return {'state':'attention','online':False,'healthy':False,'canStart':True,'canStop':False,'deploymentId':deployment_id}
+            return {'state':'attention','online':False,'healthy':False,'canStart':not (archived and kind=='compose-snapshot' and not snapshot_ready),'canStop':False,'deploymentId':deployment_id}
+    if archived:
+        # Arquivada sem runtimeKind compose/multiservice: o runtime legado foi
+        # removido (sem snapshot/deployment) e não há como reidratar pelo fluxo.
+        return {'state':'deleted' if (detail or {}).get('runtimeDeletedAt') else 'offline','online':False,'healthy':False,'canStart':False,'canStop':False,'legacy':True,'reason':'runtime-metadata-missing'}
     try:
         ku,kt,_=_clients();status,data=_post(ku+'/komodo/publication/release/status',{'project':slug,'public_number':int(row.get('public_number') or 0),'publication_number':int(row.get('publication_number') or 0)},kt,timeout=30)
         if status//100==2 and isinstance(data,dict) and data.get('ok') is True:
@@ -1309,39 +1673,131 @@ def _historical_release_runtime_state(slug,row,detail):
     return {'state':'offline','online':False,'healthy':False,'canStart':True,'canStop':False,'legacy':True}
 
 
-def historical_publication_prepare(slug,publication_number,user):
+def _publication_age_days(stamp,now):
+    try:
+        from datetime import datetime,timezone
+        value=datetime.fromisoformat(str(stamp).replace('Z','+00:00'))
+        if value.tzinfo is None:return None
+        return max(0,int((now-value.astimezone(timezone.utc)).total_seconds()//86400))
+    except Exception:
+        return None
+
+
+RETENTION_REASON_LABELS={
+  'active':'versão ativa no endereço principal',
+  'previous':'versão anterior imediata, mantida para rollback',
+  'without_artifact':'sem snapshot recuperável',
+  'unknown_age':'data de publicação desconhecida',
+  'within_window':'dentro da janela de retenção',
+}
+
+
+def retention_plan(slug='',retention_days=90,now=None):
+    from datetime import datetime,timezone
+    window=max(1,min(3650,int(retention_days or 90)))
+    current=now or datetime.now(timezone.utc)
+    con=sqlite3.connect(DB);con.row_factory=sqlite3.Row;_ensure_schema(con)
+    query="select * from production_releases where status='published'";params=[]
+    if slug:query+=' and project_slug=?';params.append(slug)
+    query+=' order by project_slug,publication_number desc'
+    releases=[dict(row) for row in con.execute(query,params)]
+    details={}
+    for item in con.execute('select project_slug,deploy_number,detail_json from project_publications'):
+        key=(str(item['project_slug']),int(item['deploy_number'] or 0))
+        if key in details:continue
+        try:details[key]=json.loads(item['detail_json'] or '{}')
+        except Exception:details[key]={}
+    con.close()
+    by_project={}
+    for row in releases:by_project.setdefault(str(row['project_slug']),[]).append(row)
+    candidates=[];protected=[]
+    for project,rows in sorted(by_project.items()):
+        active=next((r for r in rows if int(r['is_active'] or 0)==1),None)
+        active_number=int(active['publication_number']) if active else 0
+        previous=next((r for r in rows if int(r['publication_number'])<active_number),None) if active_number else None
+        previous_number=int(previous['publication_number']) if previous else 0
+        for row in rows:
+            number=int(row['publication_number']);detail=details.get((project,int(row['deploy_number'] or 0)),{})
+            snapshot=str(detail.get('composeSnapshotId') or '');digest=str(detail.get('snapshotDigest') or '')
+            has_artifact=bool(re.fullmatch(r'snap_[a-f0-9]{24}',snapshot) and re.fullmatch(r'[a-f0-9]{64}',digest))
+            age=_publication_age_days(row['created_at'] or row['published_at'],current)
+            item={'project':project,'publicationNumber':number,'deployNumber':int(row['deploy_number'] or 0),'stageCode':str(row['stage_code'] or ('P'+str(number))),'publishedAt':str(row['created_at'] or ''),'ageDays':age,'artifact':{'snapshotId':snapshot,'snapshotDigest':digest} if has_artifact else None}
+            reason=''
+            if int(row['is_active'] or 0)==1:reason='active'
+            elif previous_number and number==previous_number:reason='previous'
+            elif not has_artifact:reason='without_artifact'
+            elif age is None:reason='unknown_age'
+            elif age<window:reason='within_window'
+            if reason:
+                item['protectedReason']=reason;item['protectedReasonLabel']=RETENTION_REASON_LABELS.get(reason,reason);protected.append(item)
+            else:candidates.append(item)
+    candidates.sort(key=lambda x:(x['project'],-x['ageDays'],x['publicationNumber']))
+    protected.sort(key=lambda x:(x['project'],x['publicationNumber']))
+    return {'ok':True,'dryRun':True,'retentionDays':window,'now':current.strftime('%Y-%m-%dT%H:%M:%SZ'),'candidates':candidates,'protected':protected,'totals':{'candidates':len(candidates),'protected':len(protected),'projects':len(by_project)},'deleted':0,'secretValuesIncluded':False}
+
+
+def retention_plan_for_user(slug,user):
+    con=sqlite3.connect(DB);con.row_factory=sqlite3.Row;_ensure_schema(con)
+    allowed=bool(_project_allowed(con,slug,user));con.close()
+    if not allowed:raise PermissionError('Projeto não encontrado ou sem permissão.')
+    return retention_plan(slug)
+
+
+def retention_plan_for_user(slug,user):
+    con=sqlite3.connect(DB);con.row_factory=sqlite3.Row;_ensure_schema(con)
+    allowed=bool(_project_allowed(con,slug,user));con.close()
+    if not allowed:raise PermissionError('Projeto não encontrado ou sem permissão.')
+    return retention_plan(slug)
+
+
+def historical_publication_prepare(slug,publication_number,user,progress=None):
+    notify=lambda step,message:progress(step,message) if progress else None
     con=sqlite3.connect(DB);con.row_factory=sqlite3.Row;_ensure_schema(con)
     if not _owner_or_admin(con,slug,user):con.close();raise PermissionError('Somente o responsável pelo projeto pode subir uma Produção histórica.')
-    row=con.execute("select * from production_releases where project_slug=? and publication_number=? and status='published'",(slug,int(publication_number))).fetchone()
+    row=con.execute("select * from production_releases where project_slug=? and publication_number=? and status in ('published','archived')",(slug,int(publication_number))).fetchone()
     if not row:con.close();raise ValueError('Publicação P não encontrada.')
     if int(row['is_active'] or 0)==1:con.close();raise ValueError('Esta publicação já está ativa no endereço principal.')
+    archived=str(row['status'] or '')=='archived'
     pubrow=con.execute('select detail_json from project_publications where project_slug=? and deploy_number=?',(slug,int(row['deploy_number']))).fetchone();con.close()
     try:detail=json.loads(pubrow['detail_json'] or '{}') if pubrow else {}
     except Exception:detail={}
+    if archived and str(detail.get('runtimeKind') or '') not in {'compose-snapshot','multiservice'}:
+        raise RuntimeError('A publicação histórica arquivada não possui snapshot ou deployment reidratável.')
     num=int(row['public_number']);publication=int(row['publication_number']);trace='portal-history-prepare-'+hashlib.sha256((slug+str(publication)).encode()).hexdigest()[:20]
-    _,_,npm_token=_clients()
-    if detail.get('runtimeKind') in {'multiservice','compose-snapshot'}:
+    _,_,npm_token=_clients();notify('preparing','Validando artefato e runtime histórico de P'+str(publication)+'.')
+    if detail.get('runtimeKind')=='compose-snapshot':
+        snapshot_id=str(detail.get('composeSnapshotId') or '');snapshot_digest=str(detail.get('snapshotDigest') or '')
+        if not re.fullmatch(r'snap_[a-f0-9]{24}',snapshot_id) or not re.fullmatch(r'[a-f0-9]{64}',snapshot_digest):raise RuntimeError('A publicação histórica não possui identidade de snapshot reidratável.')
+        notify('rehydrate','Recriando somente a aplicação de P'+str(publication)+' com o banco atual.')
+        deployed=_rehydrate_historical_compose_runtime(slug,publication,row,detail);deployment_id=str(deployed.get('deployment_id') or '')
+        application_only=deployed.get('applicationOnlyCurrentDatabase')
+        detail['productionDeploymentId']=deployment_id;detail['rehydratedAt']=_now();detail['rehydratedFromSnapshot']=snapshot_id;detail['rehydratedThroughHomologation']=True;detail['applicationOnlyCurrentDatabase']=True if application_only is None else bool(application_only)
+        if application_only is False:detail['rehydratedFullSnapshot']=True
+        con=sqlite3.connect(DB);_ensure_schema(con);con.execute('update project_publications set detail_json=? where project_slug=? and deploy_number=?',(json.dumps(detail,ensure_ascii=False),slug,int(row['deploy_number'])));con.commit();con.close()
+        notify('routing','Ligando P'+str(publication)+' somente ao endereço versionado.')
+        _multiservice_bridge(slug,deployment_id,num,'publication',publication,trace+'-bridge')
+    elif detail.get('runtimeKind')=='multiservice':
         deployment_id=str(detail.get('productionDeploymentId') or '')
         if not re.fullmatch(r'dep_[a-f0-9]{24}',deployment_id):raise RuntimeError('A publicação histórica não possui deployment reativável.')
         digest=str(row['environment_digest'] or '')
         if not re.fullmatch(r'[a-f0-9]{64}',digest):digest=str(detail.get('snapshotDigest') or '')
         if not re.fullmatch(r'[a-f0-9]{64}',digest):raise RuntimeError('A publicação histórica não possui digest de ambiente válido.')
-        try:
-            _multiservice_reactivate(slug,deployment_id,'prepare',digest,trace)
-        except RuntimeError:
-            if str(detail.get('runtimeKind') or '')!='compose-snapshot':raise
-            snapshot_id=str(detail.get('composeSnapshotId') or '');snapshot_digest=str(detail.get('snapshotDigest') or '')
-            if not re.fullmatch(r'snap_[a-f0-9]{24}',snapshot_id) or not re.fullmatch(r'[a-f0-9]{64}',snapshot_digest):raise
-            deployed=_rehydrate_historical_compose_runtime(slug,publication,row,detail);deployment_id=str(deployed.get('deployment_id') or '')
-            detail['productionDeploymentId']=deployment_id;detail['rehydratedAt']=_now();detail['rehydratedFromSnapshot']=snapshot_id;detail['rehydratedThroughHomologation']=True
-            con=sqlite3.connect(DB);_ensure_schema(con);con.execute('update project_publications set detail_json=? where project_slug=? and deploy_number=?',(json.dumps(detail,ensure_ascii=False),slug,int(row['deploy_number'])));con.commit();con.close()
+        notify('rehydrate','Reativando o runtime preservado de P'+str(publication)+'.')
+        _multiservice_reactivate(slug,deployment_id,'prepare',digest,trace)
+        notify('routing','Ligando P'+str(publication)+' somente ao endereço versionado.')
         _multiservice_bridge(slug,deployment_id,num,'publication',publication,trace+'-bridge')
     else:
         ku,kt,_=_clients();status,data=_post(ku+'/komodo/publication/release/prepare',{'project':slug,'public_number':num,'publication_number':publication},kt,timeout=180)
         if status//100!=2 or not data.get('ok'):raise RuntimeError(_publication_error('promote',data))
-    pstage,pdata=_post('http://10.62.91.3/stage',{'public_number':num,'stage':'publication','number':publication},npm_token,host='cloudif-publisher.internal',timeout=300)
+    notify('https','Publicando o endereço versionado de P'+str(publication)+'.')
+    pstage,pdata=_post('http://10.62.91.25:18160/stage',{'public_number':num,'stage':'publication','number':publication},npm_token,host='cloudif-publisher.internal',timeout=300)
     if pstage//100!=2 or not pdata.get('ok'):raise RuntimeError(_publication_error('https',pdata))
     if not _external_ok(str(row['hostname'])):raise RuntimeError('A URL versionada da publicação histórica não ficou saudável.')
+    if archived:
+        con=sqlite3.connect(DB);_ensure_schema(con);con.execute('begin immediate')
+        con.execute("update production_releases set status='published' where project_slug=? and publication_number=? and status='archived'",(slug,publication))
+        con.execute("update project_publications set status='published' where project_slug=? and deploy_number=? and status='archived'",(slug,int(row['deploy_number'])))
+        con.commit();con.close()
     _rm.project_changed(slug,'historical-production-started')
     return {'ok':True,'project':slug,'publicationNumber':publication,'stageCode':str(row['stage_code'] or ('P'+str(publication))),'url':'https://'+str(row['hostname'])+'/','runtimeState':'online','stableActivated':False,'containersRecreated':False,'secretValuesIncluded':False}
 
@@ -1349,9 +1805,16 @@ def historical_publication_prepare(slug,publication_number,user):
 def historical_publication_stop(slug,publication_number,user):
     con=sqlite3.connect(DB);con.row_factory=sqlite3.Row;_ensure_schema(con)
     if not _owner_or_admin(con,slug,user):con.close();raise PermissionError('Somente o responsável pelo projeto pode desligar uma Produção histórica.')
-    row=con.execute("select * from production_releases where project_slug=? and publication_number=? and status='published'",(slug,int(publication_number))).fetchone()
+    row=con.execute("select * from production_releases where project_slug=? and publication_number=? and status in ('published','archived')",(slug,int(publication_number))).fetchone()
     if not row:con.close();raise ValueError('Publicação P não encontrada.')
     if int(row['is_active'] or 0)==1:con.close();raise ValueError('A Produção ativa não pode ser desligada por esta ação.')
+    running=con.execute("select 1 from publication_jobs where project_slug=? and publication_number=? and operation='history_prepare' and status='running'",(slug,int(publication_number))).fetchone()
+    if running:con.close();raise RuntimeError('O preparo está em andamento. Aguarde a conclusão antes de desligar.')
+    cancelled=con.execute("update publication_jobs set status='cancelled',step='cancelled',message='Preparo cancelado antes de iniciar pela pessoa responsável.',finished_at=? where project_slug=? and publication_number=? and operation='history_prepare' and status='queued'",(_now(),slug,int(publication_number))).rowcount
+    con.commit()
+    if cancelled:
+        con.close();_rm.project_changed(slug,'historical-production-prepare-cancelled')
+        return {'ok':True,'project':slug,'publicationNumber':int(publication_number),'stageCode':str(row['stage_code'] or ('P'+str(int(publication_number)))),'runtimeState':'offline','stableActivated':False,'resourcesPreserved':True,'cancelledQueuedJob':True,'secretValuesIncluded':False}
     pubrow=con.execute('select detail_json from project_publications where project_slug=? and deploy_number=?',(slug,int(row['deploy_number']))).fetchone();con.close()
     try:detail=json.loads(pubrow['detail_json'] or '{}') if pubrow else {}
     except Exception:detail={}
@@ -1369,18 +1832,20 @@ def historical_publication_stop(slug,publication_number,user):
     else:
         _legacy_publication_deactivate(slug,num,publication)
     _rm.project_changed(slug,'historical-production-stopped')
-    return {'ok':True,'project':slug,'publicationNumber':publication,'stageCode':str(row['stage_code'] or ('P'+str(publication))),'runtimeState':'offline','stableActivated':False,'resourcesPreserved':True,'secretValuesIncluded':False}
+    return {'ok':True,'project':slug,'publicationNumber':publication,'stageCode':str(row['stage_code'] or ('P'+str(publication))),'runtimeState':'offline','stableActivated':False,'resourcesPreserved':True,'cancelledQueuedJob':bool(cancelled),'secretValuesIncluded':False}
 
 
 def historical_publication_delete_runtime(slug,publication_number,user):
     con=sqlite3.connect(DB);con.row_factory=sqlite3.Row;_ensure_schema(con)
     if not _owner_or_admin(con,slug,user):con.close();raise PermissionError('Somente o responsável pelo projeto pode excluir containers históricos.')
-    row=con.execute("select * from production_releases where project_slug=? and publication_number=? and status='published'",(slug,int(publication_number))).fetchone()
+    row=con.execute("select * from production_releases where project_slug=? and publication_number=? and status in ('published','archived')",(slug,int(publication_number))).fetchone()
     if not row:con.close();raise ValueError('Publicação P não encontrada.')
     if int(row['is_active'] or 0)==1:con.close();raise ValueError('A Produção ativa não pode ter seus containers excluídos.')
     pubrow=con.execute('select detail_json from project_publications where project_slug=? and deploy_number=?',(slug,int(row['deploy_number']))).fetchone();con.close()
     try:detail=json.loads(pubrow['detail_json'] or '{}') if pubrow else {}
     except Exception:detail={}
+    if str(row['status'] or '')=='archived' and str(detail.get('runtimeDeletedAt') or ''):
+        return {'ok':True,'project':slug,'publicationNumber':int(publication_number),'stageCode':str(row['stage_code'] or ('P'+str(int(publication_number)))),'runtimeState':'deleted','historyRemoved':True,'containersRemoved':0,'volumesRemoved':0,'snapshotPreserved':str(detail.get('runtimeDeleteMode') or '')=='compose-snapshot','snapshotId':str(detail.get('runtimeDeletedSnapshotId') or ''),'imagePreserved':False,'canRehydrate':False,'stableActivated':False,'alreadyDeleted':True,'secretValuesIncluded':False}
     num=int(row['public_number']);publication=int(row['publication_number']);_,_,npm_token=_clients();_publisher_delete_stage(num,'publication',publication,npm_token)
     kind=str(detail.get('runtimeKind') or '');snapshot_id='';deployment_id='';snapshot_preserved=False;image_preserved=False
     if kind=='compose-snapshot':
@@ -1403,7 +1868,7 @@ def historical_publication_delete_runtime(slug,publication_number,user):
 def release_flow_status(slug,user):
     con=sqlite3.connect(DB);con.row_factory=sqlite3.Row;_ensure_schema(con)
     if not (_project_allowed(con,slug,user) or _can_homologate(con,slug,user)):con.close();raise PermissionError('Projeto não encontrado ou sem permissão.')
-    num=_number(con,slug);candidates=[dict(x) for x in con.execute('select * from publication_candidates where project_slug=? order by candidate_number desc limit 20',(slug,)).fetchall()];releases=[dict(x) for x in con.execute("select * from production_releases where project_slug=? and status='published' order by publication_number desc limit 20",(slug,)).fetchall()];activations=[dict(x) for x in con.execute('select * from production_activation_requests where project_slug=? order by publication_number desc limit 20',(slug,)).fetchall()];hom=[str(x['username']) for x in con.execute('select username from project_homologators where project_slug=? order by username',(slug,)).fetchall()];owner=_project_owner(con,slug);permission_state=publication_permissions.snapshot(con,slug,user);can_submit=bool(_project_allowed(con,slug,user));can_homologate=_can_homologate(con,slug,user);can_publish=_can_publish(con,slug,user);is_owner=bool((user.get('username') or '').strip().lower()==owner);is_admin=publication_permissions.is_admin(user);is_professor=publication_permissions.is_professor(user)
+    num=_number(con,slug);candidates=[dict(x) for x in con.execute('select * from publication_candidates where project_slug=? order by candidate_number desc limit 20',(slug,)).fetchall()];releases=[dict(x) for x in con.execute("select * from production_releases where project_slug=? and status in ('published','archived') order by publication_number desc limit 20",(slug,)).fetchall()];activations=[dict(x) for x in con.execute('select * from production_activation_requests where project_slug=? order by publication_number desc limit 20',(slug,)).fetchall()];hom=[str(x['username']) for x in con.execute('select username from project_homologators where project_slug=? order by username',(slug,)).fetchall()];owner=_project_owner(con,slug);permission_state=publication_permissions.snapshot(con,slug,user);can_submit=bool(_project_allowed(con,slug,user));can_homologate=_can_homologate(con,slug,user);can_publish=_can_publish(con,slug,user);is_owner=bool((user.get('username') or '').strip().lower()==owner);is_admin=publication_permissions.is_admin(user);is_professor=publication_permissions.is_professor(user)
     try:
         from cloudif_project_environment_web import authorization
         can_write=bool(authorization(slug,user.get('username') or '',user.get('groups') or []).get('canWrite'))
@@ -1411,7 +1876,7 @@ def release_flow_status(slug,user):
         can_write=bool(user.get('admin') or (user.get('username') or '').strip().lower()==owner)
     jobrow=con.execute("select id,status,step,message,operation,candidate_number,publication_number,approval_id,created_at,started_at,finished_at from publication_jobs where project_slug=? order by id desc limit 1",(slug,)).fetchone();legacy=con.execute("select * from project_publications where project_slug=? and status='published' and is_active=1 order by id desc limit 1",(slug,)).fetchone();alias_row=con.execute('select alias from project_publication_aliases where project_slug=?',(slug,)).fetchone();primary_hostname=(str(alias_row['alias'])+'.cloudiff.duckdns.org') if alias_row and str(alias_row['alias'] or '') else (str(next((x.get('stable_hostname') for x in releases if int(x.get('is_active') or 0)==1),'')) or (str(legacy['stable_hostname']) if legacy else ''))
     publication_details={}
-    for item in con.execute("select deploy_number,detail_json from project_publications where project_slug=? and status='published' order by id desc",(slug,)).fetchall():
+    for item in con.execute("select deploy_number,detail_json from project_publications where project_slug=? and status in ('published','archived') order by id desc",(slug,)).fetchall():
         dep=int(item['deploy_number'] or 0)
         if dep in publication_details:continue
         try:detail=json.loads(item['detail_json'] or '{}')
@@ -1434,7 +1899,7 @@ def release_flow_status(slug,user):
         try:out['runtimeDiff']=json.loads(row.get('runtime_diff_json') or '{}')
         except Exception:out['runtimeDiff']={}
         return out
-    result={'ok':True,'project':slug,'publicNumber':num,'preview':preview,'candidates':[safe_candidate(x) for x in candidates],'releases':[{**{k:x.get(k) for k in ('publication_number','candidate_number','deploy_number','stage_code','hostname','stable_hostname','artifact_image_id','status','is_active','environment_revision','created_by','created_at','published_at')},'url':'https://'+str(x.get('hostname') or '')+'/' if x.get('hostname') else '','stableUrl':'https://'+str(x.get('stable_hostname') or '')+'/' if x.get('stable_hostname') else '','runtime':publication_details.get(int(x.get('deploy_number') or 0),{}),'runtimeState':release_runtime_states.get(int(x.get('publication_number') or 0),{'state':'offline','online':False,'healthy':False})} for x in releases],'activationRequests':[{k:x.get(k) for k in ('candidate_number','publication_number','activation_digest','approval_id','requested_by','status','created_at','updated_at')} for x in activations],'job':dict(jobrow) if jobrow else None,'homologators':hom,'owner':owner,'canSubmitHomologation':can_submit,'canHomologate':can_homologate,'canPublish':can_publish,'canManagePermissions':bool(permission_state.get('canManagePermissions')),'permissionUsers':permission_state.get('users') or [],'permissionPolicy':permission_state.get('policy') or {},'isAdmin':is_admin,'isProfessor':is_professor,'isOwner':is_owner,'canWrite':can_write,'primaryHostname':primary_hostname,'primaryUrl':('https://'+primary_hostname+'/' if primary_hostname else ''),'secretValuesIncluded':False}
+    result={'ok':True,'project':slug,'publicNumber':num,'preview':preview,'candidates':[safe_candidate(x) for x in candidates],'releases':[{**{k:x.get(k) for k in ('publication_number','candidate_number','deploy_number','stage_code','hostname','stable_hostname','artifact_image_id','status','is_active','environment_revision','created_by','created_at','published_at','environment_digest')},'url':'https://'+str(x.get('hostname') or '')+'/' if x.get('hostname') else '','stableUrl':'https://'+str(x.get('stable_hostname') or '')+'/' if x.get('stable_hostname') else '','runtime':publication_details.get(int(x.get('deploy_number') or 0),{}),'runtimeState':release_runtime_states.get(int(x.get('publication_number') or 0),{'state':'offline','online':False,'healthy':False})} for x in releases],'activationRequests':[{k:x.get(k) for k in ('candidate_number','publication_number','activation_digest','approval_id','requested_by','status','created_at','updated_at')} for x in activations],'job':_job_public_payload(jobrow),'homologators':hom,'owner':owner,'canSubmitHomologation':can_submit,'canHomologate':can_homologate,'canPublish':can_publish,'canManagePermissions':bool(permission_state.get('canManagePermissions')),'permissionUsers':permission_state.get('users') or [],'permissionPolicy':permission_state.get('policy') or {},'isAdmin':is_admin,'isProfessor':is_professor,'isOwner':is_owner,'canWrite':can_write,'primaryHostname':primary_hostname,'primaryUrl':('https://'+primary_hostname+'/' if primary_hostname else ''),'secretValuesIncluded':False}
     if not releases and legacy:result['legacyProduction']={'deploy_number':int(legacy['deploy_number']),'stage_code':'D'+str(int(legacy['deploy_number'])),'url':'https://'+str(legacy['version_hostname'])+'/' if legacy['version_hostname'] else 'https://'+str(legacy['stable_hostname'])+'/','stableUrl':'https://'+str(legacy['stable_hostname'])+'/','artifact_image_id':'','status':'published','is_active':1,'legacy':True}
     return result
 
@@ -1442,7 +1907,7 @@ def release_flow_status(slug,user):
 def rollback_publication(slug,publication_number,user):
     con=sqlite3.connect(DB);con.row_factory=sqlite3.Row;_ensure_schema(con)
     if not _owner_or_admin(con,slug,user):con.close();raise PermissionError('Somente o responsável pelo projeto pode executar rollback.')
-    row=con.execute("select * from production_releases where project_slug=? and publication_number=? and status='published'",(slug,int(publication_number))).fetchone()
+    row=con.execute("select * from production_releases where project_slug=? and publication_number=? and status in ('published','archived')",(slug,int(publication_number))).fetchone()
     if not row:con.close();raise ValueError('Publicação P não encontrada.')
     alias_row=con.execute('select alias from project_publication_aliases where project_slug=?',(slug,)).fetchone();alias=str(alias_row[0]) if alias_row else '';primary_host=(alias+'.cloudiff.duckdns.org') if alias else str(row['stable_hostname'])
     if int(row['is_active'] or 0)==1:
@@ -1452,9 +1917,13 @@ def rollback_publication(slug,publication_number,user):
     pubrow=con.execute('select detail_json from project_publications where project_slug=? and deploy_number=?',(slug,dep)).fetchone()
     current=con.execute("select * from production_releases where project_slug=? and is_active=1 and status='published' order by publication_number desc limit 1",(slug,)).fetchone()
     current_pubrow=con.execute('select detail_json from project_publications where project_slug=? and deploy_number=?',(slug,int(current['deploy_number'])),).fetchone() if current else None
-    con.close();ku,kt,nt=_clients();detail={};current_detail={}
+    con.close();detail={};current_detail={}
     try:detail=json.loads(pubrow['detail_json'] or '{}') if pubrow else {}
     except Exception:detail={}
+    archived=str(row['status'] or '')=='archived'
+    if archived and str(detail.get('runtimeKind') or '') not in {'multiservice','compose-snapshot'}:
+        raise RuntimeError('A publicação histórica arquivada não possui runtime reidratável para reativação.')
+    ku,kt,nt=_clients()
     state=_historical_release_runtime_state(slug,dict(row),detail)
     if not (state.get('online') and state.get('healthy')):
         historical_publication_prepare(slug,int(publication_number),user)
@@ -1479,11 +1948,11 @@ def rollback_publication(slug,publication_number,user):
         try:
             _multiservice_reactivate(slug,target_dep,'prepare',target_digest,trace+'-prepare');prepared=True
             _multiservice_bridge(slug,target_dep,num,'publication',int(publication_number),trace+'-bridge')
-            pstage,pdata=_post('http://10.62.91.3/stage',{'public_number':num,'stage':'publication','number':int(publication_number)},nt,host='cloudif-publisher.internal',timeout=300)
+            pstage,pdata=_post('http://10.62.91.25:18160/stage',{'public_number':num,'stage':'publication','number':int(publication_number)},nt,host='cloudif-publisher.internal',timeout=300)
             if pstage//100!=2 or not pdata.get('ok'):raise RuntimeError(_publication_error('https',pdata))
             if not _external_ok(str(row['hostname'])):raise RuntimeError('A URL versionada da publicação histórica não ficou saudável.')
             _multiservice_activate_bridge(slug,num,int(publication_number),trace+'-activate')
-            pstatus,publisher=_post('http://10.62.91.3/publish',{'public_number':num,'deploy_number':dep,'alias':alias},nt,host='cloudif-publisher.internal',timeout=300)
+            pstatus,publisher=_post('http://10.62.91.25:18160/publish',{'public_number':num,'deploy_number':dep,'alias':alias},nt,host='cloudif-publisher.internal',timeout=300)
             if pstatus//100!=2 or not publisher.get('ok'):raise RuntimeError(_publication_error('https',publisher))
             switched=True
             if not _external_ok(primary_host):raise RuntimeError('URL principal falhou após rollback.')
@@ -1494,7 +1963,7 @@ def rollback_publication(slug,publication_number,user):
                 try:_multiservice_deactivate_bridge(slug,current_dep,'publication',trace+'-remove-current-bridge')
                 except Exception:pass
                 if current_number:_publisher_delete_stage(num,'publication',current_number,nt)
-            con=sqlite3.connect(DB);_ensure_schema(con);con.execute('update production_releases set is_active=case when publication_number=? then 1 else 0 end where project_slug=?',(int(publication_number),slug));con.execute('update project_publications set is_active=case when deploy_number=? then 1 else 0 end where project_slug=?',(dep,slug));con.commit();con.close()
+            con=sqlite3.connect(DB);_ensure_schema(con);con.execute("update production_releases set is_active=case when publication_number=? then 1 else 0 end, status=case when publication_number=? then 'published' else status end where project_slug=?",(int(publication_number),int(publication_number),slug));con.execute("update project_publications set is_active=case when deploy_number=? then 1 else 0 end, status=case when deploy_number=? then 'published' else status end where project_slug=?",(dep,dep,slug));con.commit();con.close()
             _rm.project_changed(slug,'production-rollback')
             return {'ok':True,'project':slug,'publicationNumber':int(publication_number),'stageCode':'P'+str(int(publication_number)),'stableUrl':'https://'+primary_host+'/','numericStableUrl':'https://'+str(row['stable_hostname'])+'/','runtimeKind':str(detail.get('runtimeKind') or 'multiservice'),'deploymentId':target_dep,'containersRecreated':False,'volumesPreserved':True,'historicalRuntimeReactivated':True}
         except Exception:
@@ -1502,9 +1971,9 @@ def rollback_publication(slug,publication_number,user):
                 try:
                     _multiservice_reactivate(slug,current_dep,'commit',current_digest,trace+'-restore-current-runtime')
                     _multiservice_bridge(slug,current_dep,num,'publication',current_number,trace+'-restore-current-bridge')
-                    _post('http://10.62.91.3/stage',{'public_number':num,'stage':'publication','number':current_number},nt,host='cloudif-publisher.internal',timeout=300)
+                    _post('http://10.62.91.25:18160/stage',{'public_number':num,'stage':'publication','number':current_number},nt,host='cloudif-publisher.internal',timeout=300)
                     _multiservice_activate_bridge(slug,num,current_number,trace+'-restore-current-alias')
-                    _post('http://10.62.91.3/publish',{'public_number':num,'deploy_number':current_deploy,'alias':alias},nt,host='cloudif-publisher.internal',timeout=300)
+                    _post('http://10.62.91.25:18160/publish',{'public_number':num,'deploy_number':current_deploy,'alias':alias},nt,host='cloudif-publisher.internal',timeout=300)
                 except Exception:pass
             if prepared:
                 try:_multiservice_deactivate_bridge(slug,target_dep,'publication',trace+'-abort-bridge')
@@ -1516,7 +1985,7 @@ def rollback_publication(slug,publication_number,user):
             raise
     status,data=_post(ku+'/komodo/publication/release/activate',{'project':slug,'public_number':num,'publication_number':int(publication_number)},kt,timeout=180)
     if status//100!=2 or not data.get('ok'):raise RuntimeError(_publication_error('promote',data))
-    pstatus,publisher=_post('http://10.62.91.3/publish',{'public_number':num,'deploy_number':dep,'alias':alias},nt,host='cloudif-publisher.internal',timeout=300)
+    pstatus,publisher=_post('http://10.62.91.25:18160/publish',{'public_number':num,'deploy_number':dep,'alias':alias},nt,host='cloudif-publisher.internal',timeout=300)
     if pstatus//100!=2 or not publisher.get('ok'):raise RuntimeError(_publication_error('https',publisher))
     if not _external_ok(primary_host):raise RuntimeError('URL principal falhou após rollback legado.')
     current_dep=str(current_detail.get('productionDeploymentId') or '') if current else ''
@@ -1529,7 +1998,7 @@ def rollback_publication(slug,publication_number,user):
         if current_number:
             try:_publisher_delete_stage(num,'publication',current_number,nt)
             except Exception:pass
-    con=sqlite3.connect(DB);_ensure_schema(con);con.execute('update production_releases set is_active=case when publication_number=? then 1 else 0 end where project_slug=?',(int(publication_number),slug));con.execute('update project_publications set is_active=case when deploy_number=? then 1 else 0 end where project_slug=?',(dep,slug));con.commit();con.close();_rm.project_changed(slug,'production-rollback');return {'ok':True,'project':slug,'publicationNumber':int(publication_number),'stageCode':'P'+str(int(publication_number)),'stableUrl':'https://'+primary_host+'/','numericStableUrl':'https://'+str(row['stable_hostname'])+'/','historicalRuntimeReactivated':bool(data.get('historicalRuntimeReactivated')),'containersRecreated':False}
+    con=sqlite3.connect(DB);_ensure_schema(con);con.execute("update production_releases set is_active=case when publication_number=? then 1 else 0 end, status=case when publication_number=? then 'published' else status end where project_slug=?",(int(publication_number),int(publication_number),slug));con.execute("update project_publications set is_active=case when deploy_number=? then 1 else 0 end, status=case when deploy_number=? then 'published' else status end where project_slug=?",(dep,dep,slug));con.commit();con.close();_rm.project_changed(slug,'production-rollback');return {'ok':True,'project':slug,'publicationNumber':int(publication_number),'stageCode':'P'+str(int(publication_number)),'stableUrl':'https://'+primary_host+'/','numericStableUrl':'https://'+str(row['stable_hostname'])+'/','historicalRuntimeReactivated':bool(data.get('historicalRuntimeReactivated')),'containersRecreated':False}
 
 def publish_now(slug,user,progress=None,publication_snapshot=None):
     def notify(step,message):
@@ -1565,7 +2034,7 @@ def publish_now(slug,user,progress=None,publication_snapshot=None):
     notify('https','Configurando HTTPS e endereços públicos.')
     alias_row=con.execute('select alias from project_publication_aliases where project_slug=?',(slug,)).fetchone()
     alias=str(alias_row[0]) if alias_row else ''
-    status,nres=_post('http://10.62.91.3/publish',{'public_number':num,'deploy_number':dep,'alias':alias},nt,host='cloudif-publisher.internal',timeout=300)
+    status,nres=_post('http://10.62.91.25:18160/publish',{'public_number':num,'deploy_number':dep,'alias':alias},nt,host='cloudif-publisher.internal',timeout=300)
     if status//100!=2 or not nres.get('ok'):
         con.close(); raise RuntimeError(_publication_error('https',nres))
     version_host=f'{num}-d{dep}.cloudiff.duckdns.org'
@@ -1691,7 +2160,7 @@ def _finalize_production_approval(approval_id,reservation,success):
     return _approval_call('POST','/v1/approvals/'+urllib.parse.quote(str(approval_id),safe='')+'/'+operation,payload)
 
 def _active_stage_job(con,slug):
-    return con.execute("select id,operation,candidate_number,publication_number from publication_jobs where project_slug=? and status in ('queued','running') order by id desc limit 1",(slug,)).fetchone()
+    return con.execute("select id,operation,candidate_number,publication_number from publication_jobs where project_slug=? and status in ('queued','running') and environment<>'preview' order by id desc limit 1",(slug,)).fetchone()
 
 def enqueue_homologation(slug,user):
     con=sqlite3.connect(DB);con.row_factory=sqlite3.Row;_ensure_schema(con);project=_project_allowed(con,slug,user)
@@ -1818,7 +2287,7 @@ def enqueue_publish(slug,user):
     role=_release_permission_role(con,slug,user)
     if role not in ('owner','delegated'):
         con.close();raise PermissionError('legacy_publish_role_revalidation_unavailable')
-    active=con.execute("select id from publication_jobs where project_slug=? and status in ('queued','running') order by id desc limit 1",(slug,)).fetchone()
+    active=con.execute("select id from publication_jobs where project_slug=? and status in ('queued','running') and environment<>'preview' order by id desc limit 1",(slug,)).fetchone()
     if active:
         job_id=int(active[0]);con.close();return {'ok':True,'queued':True,'job_id':job_id,'existing':True}
     actor=user.get('username') or 'portal';now=_now();num=_number(con,slug)
@@ -1828,13 +2297,72 @@ def enqueue_publish(slug,user):
     con.commit();job_id=int(cur.lastrowid);con.close()
     return {'ok':True,'queued':True,'job_id':job_id,'existing':False,'baseRevision':int(snapshot['baseRevision']),'baseImageId':str(snapshot['baseImageId']),'environmentRevision':int(snapshot['environmentRevision']),'environmentDigest':str(snapshot.get('environmentDigest') or ''),'secretValuesIncluded':False}
 
+def _queued_position(con,job_id):
+    return int(con.execute("select count(*) from publication_jobs where status='queued' and id<=?",(int(job_id),)).fetchone()[0])
+
+
+def _job_public_payload(jobrow):
+    if jobrow is None:return None
+    payload=dict(jobrow)
+    if str(payload.get('status') or '')=='queued':
+        con=sqlite3.connect(DB)
+        try:payload['queuePosition']=_queued_position(con,jobrow['id'])
+        finally:con.close()
+    return payload
+
+
+def enqueue_history_prepare(slug,publication_number,user):
+    con=sqlite3.connect(DB,timeout=30);con.row_factory=sqlite3.Row;_ensure_schema(con);con.commit();con.execute('begin immediate')
+    if not _owner_or_admin(con,slug,user):con.rollback();con.close();raise PermissionError('Somente o responsável pelo projeto pode subir uma Produção histórica.')
+    row=con.execute("select * from production_releases where project_slug=? and publication_number=? and status in ('published','archived')",(slug,int(publication_number))).fetchone()
+    if not row:con.rollback();con.close();raise ValueError('Publicação P não encontrada.')
+    if int(row['is_active'] or 0)==1:con.rollback();con.close();raise ValueError('Esta publicação já está ativa no endereço principal.')
+    pending=con.execute("select id,status from publication_jobs where project_slug=? and publication_number=? and operation='history_prepare' and status in ('queued','running') order by id limit 1",(slug,int(publication_number))).fetchone()
+    if pending:
+        job_id=int(pending['id']);position=_queued_position(con,job_id) if str(pending['status'])=='queued' else 0
+        con.commit();con.close();return {'ok':True,'project':slug,'publicationNumber':int(publication_number),'jobId':job_id,'queuePosition':position,'alreadyQueued':True}
+    actor=(user.get('username') or '').strip().lower()
+    if not actor or actor=='portal':con.rollback();con.close();raise PermissionError('history_prepare_actor_unavailable')
+    con.execute("insert into publication_jobs(project_slug,actor,status,step,message,operation,publication_number,created_at) values(?,?,'queued','queued','Aguardando a fila de publicações.','history_prepare',?,?)",(slug,actor,int(publication_number),_now()))
+    job_id=int(con.execute('select last_insert_rowid()').fetchone()[0]);con.commit()
+    position=_queued_position(con,job_id);con.close()
+    return {'ok':True,'project':slug,'publicationNumber':int(publication_number),'jobId':job_id,'queuePosition':position,'alreadyQueued':False}
+
+
+def _validate_history_prepare_job(slug,publication_number,actor,job_id):
+    actor=str(actor or '').strip().lower()
+    if not actor or actor=='portal':raise PermissionError('history_prepare_role_revalidation_unavailable')
+    con=sqlite3.connect(DB);con.row_factory=sqlite3.Row
+    try:
+        _ensure_schema(con)
+        row=con.execute('select id,project_slug,actor,status,operation,publication_number from publication_jobs where id=? and project_slug=?',(int(job_id),slug)).fetchone()
+        if (not row or str(row['status'])!='running'
+                or str(row['operation'])!='history_prepare'
+                or str(row['actor'] or '').strip().lower()!=actor
+                or int(row['publication_number'] or 0)!=int(publication_number)):
+            raise PermissionError('history_prepare_job_binding_mismatch')
+        release=con.execute("select is_active from production_releases where project_slug=? and publication_number=? and status in ('published','archived')",(slug,int(publication_number))).fetchone()
+        if not release or int(release['is_active'] or 0)==1:raise PermissionError('history_prepare_job_binding_mismatch')
+        user={'username':actor,'groups':[],'admin':False}
+        if not _owner_or_admin(con,slug,user):
+            try:directory=_current_release_directory_user(actor)
+            except Exception:raise PermissionError('history_prepare_permission_revoked')
+            if not _owner_or_admin(con,slug,directory):raise PermissionError('history_prepare_permission_revoked')
+            user=directory
+    finally:
+        con.close()
+    return user
+
+
 def latest_job(slug):
     con=sqlite3.connect(DB);con.row_factory=sqlite3.Row;_ensure_schema(con)
     row=con.execute("""select j.*,a.job_id as acknowledged_job_id from publication_jobs j
         left join publication_job_acknowledgements a on a.job_id=j.id
-        where j.project_slug=? order by j.id desc limit 1""",(slug,)).fetchone();con.close()
-    if not row or row['acknowledged_job_id'] is not None:return None
-    result=dict(row);result.pop('acknowledged_job_id',None);return result
+        where j.project_slug=? order by j.id desc limit 1""",(slug,)).fetchone()
+    if not row or row['acknowledged_job_id'] is not None:con.close();return None
+    result=dict(row);result.pop('acknowledged_job_id',None)
+    if str(result.get('status') or '')=='queued':result['queuePosition']=_queued_position(con,row['id'])
+    con.close();return result
 
 def acknowledge_job(slug,job_id,user):
     con=sqlite3.connect(DB);con.row_factory=sqlite3.Row;_ensure_schema(con)
@@ -1853,8 +2381,8 @@ def claim_next_job():
     con.commit()
     con.execute('begin immediate')
     stale=time.strftime('%Y-%m-%dT%H:%M:%SZ',time.gmtime(time.time()-1800))
-    con.execute("update publication_jobs set status='queued',step='queued',message='Job recuperado após reinício do worker.',started_at=null where status='running' and started_at<?",(stale,))
-    row=con.execute("select * from publication_jobs where status='queued' order by id limit 1").fetchone()
+    con.execute("update publication_jobs set status='queued',step='queued',message='Job recuperado após reinício do worker.',started_at=null where status='running' and started_at<? and environment<>'preview'",(stale,))
+    row=con.execute("select * from publication_jobs where status='queued' and environment<>'preview' order by id limit 1").fetchone()
     if not row:con.commit();con.close();return None
     con.execute("update publication_jobs set status='running',step='preparing',message='Preparando publicação.',started_at=? where id=? and status='queued'",(_now(),row['id']))
     con.commit();result=dict(row);result['status']='running';con.close();return result
@@ -2017,6 +2545,16 @@ def run_job(job):
             result=publish_now(slug,user,progress=guarded_legacy_progress,publication_snapshot=job)
             _validate_legacy_publish_job(slug,actor,queued_role,job_id,job)
             message='Site publicado e ativado.'
+        elif operation=='history_prepare':
+            history_number=int(job.get('publication_number') or 0)
+            current_user=_validate_history_prepare_job(slug,history_number,actor,job_id)
+            def guarded_history_progress(step,message):
+                _validate_history_prepare_job(slug,history_number,actor,job_id)
+                _homologation_job_update_if_running(job_id,step,message)
+                _validate_history_prepare_job(slug,history_number,actor,job_id)
+            result=historical_publication_prepare(slug,history_number,current_user,progress=guarded_history_progress)
+            _validate_history_prepare_job(slug,history_number,actor,job_id)
+            message='Publicação P'+str(history_number)+' disponível no endereço versionado.'
         else:
             raise PermissionError('unsupported_publication_operation')
         if operation=='homologation_candidate':
@@ -2025,20 +2563,37 @@ def run_job(job):
         elif operation=='legacy_publish':
             _validate_legacy_publish_job(slug,actor,job.get('authorization_role'),job_id,job)
             _homologation_job_update_if_running(job_id,'completed',message,status='succeeded',detail=result,finished=True)
+        elif operation=='history_prepare':
+            _validate_history_prepare_job(slug,int(job.get('publication_number') or 0),actor,job_id)
+            _homologation_job_update_if_running(job_id,'completed',message,status='succeeded',detail=result,finished=True)
         else:
             _job_update(job_id,status='succeeded',step='completed',message=message,detail=result,finished=True)
         return result
     except Exception as exc:
-        if str(job.get('operation') or '') in ('homologation_candidate','legacy_publish'):
+        if str(job.get('operation') or '') in ('homologation_candidate','legacy_publish','history_prepare'):
             # Preserve external cancellation; it must never be overwritten by
             # the worker's generic failed/succeeded update.
             try:
-                _homologation_job_update_if_running(job_id,'failed',str(exc),status='failed',
-                    detail={'error':type(exc).__name__,'message':str(exc)[:800]},finished=True)
+                _homologation_job_update_if_running(job_id,'failed',_job_error_message(exc),status='failed',
+                    detail={'error':type(exc).__name__,'code':str(exc)[:200],'message':str(exc)[:800]},finished=True)
             except PermissionError:pass
         else:
-            _job_update(job_id,status='failed',step='failed',message=str(exc),detail={'error':type(exc).__name__,'message':str(exc)[:800]},finished=True)
+            _job_update(job_id,status='failed',step='failed',message=_job_error_message(exc),detail={'error':type(exc).__name__,'code':str(exc)[:200],'message':str(exc)[:800]},finished=True)
         return None
+
+
+JOB_ERROR_MESSAGES={
+  'release_directory_stale':'O diretório de identidades está desatualizado. Aguarde alguns minutos e tente novamente; se persistir, avise o administrador.',
+  'release_directory_unavailable':'O diretório de identidades está indisponível no momento. Tente novamente em instantes.',
+  'release_directory_timestamp_invalid':'Não foi possível validar a data de sincronização do diretório. Tente novamente.',
+  'release_identity_not_found':'Sua identidade não foi encontrada no diretório do CloudIFF. Peça ao administrador para vincular seu usuário ao projeto e tente novamente.',
+  'release_identity_unavailable':'A operação exige uma identidade autenticada.',
+}
+
+
+def _job_error_message(exc):
+    code=str(exc)
+    return JOB_ERROR_MESSAGES.get(code,code)
 
 
 def set_alias(slug,alias,user):
@@ -2057,7 +2612,7 @@ def set_alias(slug,alias,user):
     now=_now();actor=user.get('username') or 'portal'
     previous=con.execute('select alias,created_by,created_at,updated_at from project_publication_aliases where project_slug=?',(slug,)).fetchone()
     pub=con.execute('select public_number,deploy_number from project_publications where project_slug=? and is_active=1 order by id desc limit 1',(slug,)).fetchone();public_number=int(pub['public_number']) if pub else int(_number(con,slug));deploy_number=int(pub['deploy_number']) if pub else 0
-    _,_,nt=_clients();status,data=_post('http://10.62.91.3/alias',{'public_number':public_number,'deploy_number':deploy_number,'alias':alias},nt,host='cloudif-publisher.internal',timeout=300)
+    _,_,nt=_clients();status,data=_post('http://10.62.91.25:18160/alias',{'public_number':public_number,'deploy_number':deploy_number,'alias':alias},nt,host='cloudif-publisher.internal',timeout=300)
     if status//100!=2 or not data.get('ok'):
         con.close()
         raise RuntimeError(_publication_error('https',data))
@@ -2110,7 +2665,7 @@ def activate(slug,deploy_number,user):
         if status//100!=2 or not pres.get('ok'):
             con.close();raise RuntimeError(_publication_error('promote',pres))
     alias_row=con.execute('select alias from project_publication_aliases where project_slug=?',(slug,)).fetchone();alias=str(alias_row[0]) if alias_row else ''
-    pstatus,publisher=_post('http://10.62.91.3/publish',{'public_number':num,'deploy_number':dep,'alias':alias},nt,host='cloudif-publisher.internal',timeout=300)
+    pstatus,publisher=_post('http://10.62.91.25:18160/publish',{'public_number':num,'deploy_number':dep,'alias':alias},nt,host='cloudif-publisher.internal',timeout=300)
     if pstatus//100!=2 or not publisher.get('ok'):
         con.close();raise RuntimeError(_publication_error('https',publisher))
     if not _external_ok(f'{num}.cloudiff.duckdns.org'):
@@ -2139,7 +2694,7 @@ def preview_terminal(slug,user):
     if not auth.get('canWrite'):con.close();raise PermissionError('O terminal do Preview exige permissão de escrita no projeto.')
     num=_number(con,slug);source_link=None;linked_compose=None
     try:
-        row=con.execute('select * from project_preview_source_links where project_slug=?',(slug,)).fetchone();source_link=dict(row) if row else None
+        row=_preview_source_link_row(con,slug);source_link=dict(row) if row else None
     except sqlite3.Error:source_link=None
     if _is_linked_compose_project(slug):
         binding=_linked_compose_binding(con,slug);status=_linked_compose_status(slug,num,binding);generation=int(status.get('generation') or _fixed_preview_generation(slug))
@@ -2269,7 +2824,7 @@ def homologate_candidate(slug,candidate_number,user,decision='approved',note='')
             cleanup['ok']=False;cleanup['runtimeError']='missing_deployment_id'
     try:
         _,_,nt=_clients()
-        pstatus,pdata=_post('http://10.62.91.3/stage/delete',{'public_number':num,'stage':'homologation','number':int(candidate_number)},nt,host='cloudif-publisher.internal',timeout=120)
+        pstatus,pdata=_post('http://10.62.91.25:18160/stage/delete',{'public_number':num,'stage':'homologation','number':int(candidate_number)},nt,host='cloudif-publisher.internal',timeout=120)
         cleanup['publisher']={'ok':pstatus//100==2 and pdata.get('ok') is not False,'status':pstatus}
     except Exception as exc:
         cleanup['publisher']={'ok':False,'error':type(exc).__name__}
@@ -2290,7 +2845,7 @@ def publish_homologated_candidate(slug,candidate_number,user,progress=None,publi
         con=sqlite3.connect(DB);con.row_factory=sqlite3.Row;_ensure_schema(con)
         row=con.execute('select public_number from publication_candidates where project_slug=? and candidate_number=?',(slug,int(candidate_number))).fetchone();con.close()
         if row:
-            _,_,nt=_clients();status,data=_post('http://10.62.91.3/stage/delete',{'public_number':int(row['public_number']),'stage':'homologation','number':int(candidate_number)},nt,host='cloudif-publisher.internal',timeout=120)
+            _,_,nt=_clients();status,data=_post('http://10.62.91.25:18160/stage/delete',{'public_number':int(row['public_number']),'stage':'homologation','number':int(candidate_number)},nt,host='cloudif-publisher.internal',timeout=120)
             result['homologationStageRemoved']=bool(status//100==2 and data.get('ok') is not False)
     except Exception as exc:
         result['homologationStageRemoved']=False;result['homologationStageCleanupError']=type(exc).__name__
@@ -2320,7 +2875,7 @@ def create_homologation_candidate(slug,user,progress=None,candidate_number=None,
 def _executor_runtime_client():
     cfg=_env('/etc/cloudif/multiservice-deployment-executor.env');token=cfg.get('CLOUDIF_MULTISERVICE_DEPLOYMENT_EXECUTOR_TOKEN','')
     if not token:raise RuntimeError('Credencial interna do executor ausente.')
-    return 'http://10.62.91.2:18098/cloudif/executor',token
+    return 'http://10.62.91.26:18230',token
 
 def _remove_compose_runtime(deployment_id):
     base,token=_executor_runtime_client();status,result=_bearer_json('DELETE',base+'/v1/deployments/'+urllib.parse.quote(str(deployment_id),safe=''),token,timeout=180)
@@ -2335,14 +2890,105 @@ def _remove_compose_snapshot_artifact(snapshot_id):
     if status//100!=2 or result.get('removed') is not True:raise RuntimeError('Não foi possível retirar o artefato da Homologação rejeitada.')
     return result
 
+def _current_production_runtime_identity(slug):
+    base,token=_executor_runtime_client()
+    status,data=_bearer_json('GET',base+'/v1/projects/'+urllib.parse.quote(slug,safe='')+'/runtime-state?environment=production',token,timeout=60)
+    if status//100!=2 or not isinstance(data,dict) or data.get('ok') is not True:
+        raise RuntimeError('Não foi possível consultar o runtime da Produção atual.')
+    states=data.get('states') if isinstance(data.get('states'),list) else []
+    if int(data.get('count') or 0)!=1 or len(states)!=1 or str(data.get('projectSlug') or '')!=slug or str(data.get('environment') or '')!='production' or not isinstance(states[0],dict):
+        raise RuntimeError('O runtime da Produção atual não é reutilizável para reidratação.')
+    state=states[0];deployment_id=str(state.get('deploymentId') or '');digest=str(state.get('environmentDigest') or '')
+    if not re.fullmatch(r'dep_[a-f0-9]{24}',deployment_id) or not re.fullmatch(r'[a-f0-9]{64}',digest) or str(state.get('status') or '')!='running':
+        raise RuntimeError('O runtime da Produção atual não é reutilizável para reidratação.')
+    return deployment_id,digest
+
+
+def _historical_runtime_digest(historical_deployment_id,environment_digest):
+    if not re.fullmatch(r'dep_[a-f0-9]{24}',historical_deployment_id):raise RuntimeError('A publicação histórica não possui deployment reidratável.')
+    base,token=_executor_runtime_client()
+    status,data=_bearer_json('GET',base+'/v1/deployments/'+urllib.parse.quote(historical_deployment_id,safe=''),token,timeout=30)
+    digest=str((data or {}).get('variables_digest') or '') if status//100==2 and isinstance(data,dict) else ''
+    if not re.fullmatch(r'[a-f0-9]{64}',digest):
+        if not re.fullmatch(r'[a-f0-9]{64}',environment_digest):raise RuntimeError('A publicação histórica não possui digest de runtime reidratável.')
+        return environment_digest
+    return digest
+
+
+def _canonical_sha256(value):
+    return hashlib.sha256(json.dumps(value,ensure_ascii=False,sort_keys=True,separators=(',',':')).encode()).hexdigest()
+
+
+def _rehydrate_historical_full_snapshot(slug,publication,detail,snapshot_id,snapshot_digest,environment_digest):
+    """Reidrata um snapshot histórico com as rotas já suportadas pelo executor ativo.
+
+    Mesma sequência oficial usada na reidratação P11: clone do snapshot como
+    homologação técnica (`/v1/compose-snapshots/deploy`) e promoção in-place
+    (`/v1/compose-deployments/promote`). O `deployment_id` e os digests são os
+    mesmos de `RehydrateHistoricalComposeSnapshot` (idempotente quando o
+    executor com a rota aditiva for implantado).
+    """
+    base,token=_executor_runtime_client()
+    status,snapshot=_bearer_json('GET',base+'/v1/compose-snapshots/'+urllib.parse.quote(snapshot_id,safe=''),token,timeout=60)
+    if status!=200 or not isinstance(snapshot,dict) or snapshot.get('ok') is not True:raise RuntimeError('O snapshot histórico não está disponível no executor.')
+    if str(snapshot.get('project_slug') or '')!=slug:raise RuntimeError('O snapshot histórico pertence a outro projeto.')
+    if str(snapshot.get('status') or '')!='ready':raise RuntimeError('O snapshot histórico não está pronto para restauração.')
+    if str(snapshot.get('snapshot_digest') or '')!=snapshot_digest:raise RuntimeError('O digest do snapshot histórico divergiu.')
+    edge_service=str(snapshot.get('edge_service') or '');edge_port=int(snapshot.get('edge_port') or 0)
+    if not edge_service or edge_port<1 or edge_port>65535:raise RuntimeError('O snapshot histórico não possui serviço público válido.')
+    deleted_at=str((detail or {}).get('runtimeDeletedAt') or '')
+    material='historical-rehydrate|'+slug+'|'+str(publication)+'|'+snapshot_id+'|'+snapshot_digest+'|'+deleted_at
+    deployment_id='dep_'+hashlib.sha256(material.encode()).hexdigest()[:24]
+    source_commit=str(snapshot.get('source_commit') or '');source_digest=str(snapshot.get('source_digest') or '')
+    variables={};variables_digest=_canonical_sha256(variables)
+    plan_material={'action':'deployment.compose-snapshot.historical-rehydrate','project_slug':slug,'deployment_id':deployment_id,'snapshot_id':snapshot_id,'snapshot_digest':snapshot_digest,'historical_environment_digest':environment_digest,'source_commit':source_commit,'source_digest':source_digest}
+    plan_digest=_canonical_sha256(plan_material)
+    config_digest=_canonical_sha256({'mode':'historical-rehydrate','project_slug':slug,'snapshot_id':snapshot_id,'snapshot_digest':snapshot_digest})
+    toolchain_digest=hashlib.sha256(b'cloudif-compose-historical-rehydrate-v1').hexdigest()
+    payload={'deployment_id':deployment_id,'project_slug':slug,'environment':'homologation','deployment_plan_digest':plan_digest,'config_revision':1,'config_digest':config_digest,'toolchain_digest':toolchain_digest,'source_digest':source_digest,'source_commit':source_commit,'snapshot_id':snapshot_id,'routes':[{'pathPrefix':'/','service':edge_service,'stripPrefix':False}],'variables':variables,'variables_digest':variables_digest,'environment_digest':environment_digest,'runtime_environment_digest':environment_digest}
+    status,deployed=_bearer_json('POST',base+'/v1/compose-snapshots/deploy',token,payload,timeout=1800)
+    if status//100!=2 or not isinstance(deployed,dict) or deployed.get('ok') is not True:raise RuntimeError('Não foi possível reidratar a publicação histórica pelo snapshot aprovado.')
+    if str(deployed.get('deployment_id') or '')!=deployment_id:raise RuntimeError('A reidratação histórica retornou identidade divergente.')
+    status,promoted=_bearer_json('POST',base+'/v1/compose-deployments/promote',token,{'project_slug':slug,'deployment_id':deployment_id,'snapshot_id':snapshot_id,'snapshot_digest':snapshot_digest},timeout=600)
+    if status//100!=2 or not isinstance(promoted,dict) or promoted.get('ok') is not True:raise RuntimeError('Não foi possível promover a publicação histórica reidratada.')
+    if str(promoted.get('deployment_id') or '')!=deployment_id or str(promoted.get('environment') or '')!='production':raise RuntimeError('A promoção da reidratação histórica retornou identidade divergente.')
+    if promoted.get('sameHomologatedDeployment') not in (None,True) or promoted.get('containerIdsPreserved') not in (None,True) or promoted.get('containersRecreated') not in (None,False):raise RuntimeError('A promoção da reidratação histórica recriou containers.')
+    return {'ok':True,'deployment_id':deployment_id,'project_slug':slug,'environment':'production','snapshot_id':snapshot_id,'snapshot_digest':snapshot_digest,'source_commit':source_commit,'historicalRehydrate':True,'rehydratedThroughHomologation':True,'sameHomologatedDeployment':bool(promoted.get('sameHomologatedDeployment',True)),'containerIdsPreserved':bool(promoted.get('containerIdsPreserved',True)),'containersRecreated':False,'stableRouteChanged':False,'applicationOnlyCurrentDatabase':False,'currentDatabaseReused':False,'historicalDatabaseRestored':True,'secretValuesIncluded':False}
+
+
 def _rehydrate_historical_compose_runtime(slug,publication,row,detail):
-    snapshot_id=str(detail.get('composeSnapshotId') or '');snapshot_digest=str(detail.get('snapshotDigest') or '');environment_digest=str(row['environment_digest'] or '')
-    if not re.fullmatch(r'snap_[a-f0-9]{24}',snapshot_id) or not re.fullmatch(r'[a-f0-9]{64}',snapshot_digest) or not re.fullmatch(r'[a-f0-9]{64}',environment_digest):raise RuntimeError('A publicação histórica não possui identidade de snapshot reidratável.')
-    deleted_at=str(detail.get('runtimeDeletedAt') or '');material='historical-rehydrate|'+slug+'|'+str(publication)+'|'+snapshot_id+'|'+snapshot_digest+'|'+deleted_at;deployment_id='dep_'+hashlib.sha256(material.encode()).hexdigest()[:24]
-    base,token=_executor_runtime_client();status,result=_bearer_json('POST',base+'/v1/compose-snapshots/rehydrate-historical',token,{'deployment_id':deployment_id,'project_slug':slug,'snapshot_id':snapshot_id,'snapshot_digest':snapshot_digest,'historical_environment_digest':environment_digest},timeout=1200)
-    if status//100!=2 or not isinstance(result,dict) or result.get('ok') is not True:raise RuntimeError('Não foi possível reidratar a publicação histórica pelo snapshot aprovado.')
-    if str(result.get('deployment_id') or '')!=deployment_id or str(result.get('snapshot_id') or '')!=snapshot_id or str(result.get('snapshot_digest') or '')!=snapshot_digest or str(result.get('environment') or '')!='production' or result.get('rehydratedThroughHomologation') is not True:raise RuntimeError('A reidratação histórica retornou identidade divergente.')
-    return result
+    snapshot_id=str(detail.get('composeSnapshotId') or '');snapshot_digest=str(detail.get('snapshotDigest') or '')
+    if not re.fullmatch(r'snap_[a-f0-9]{24}',snapshot_id) or not re.fullmatch(r'[a-f0-9]{64}',snapshot_digest):raise RuntimeError('A publicação histórica não possui identidade de snapshot reidratável.')
+    historical_deployment_id=str(detail.get('productionDeploymentId') or '')
+    try:environment_digest=_historical_runtime_digest(historical_deployment_id,str(row['environment_digest'] or ''))
+    except Exception:
+        environment_digest=str(row['environment_digest'] or '')
+        if not re.fullmatch(r'[a-f0-9]{64}',environment_digest):raise RuntimeError('A publicação histórica não possui digest de runtime reidratável.')
+    current=_linked_compose_previous_active_production(slug)
+    current_deployment_id='';current_digest=''
+    if current.get('deploymentId'):
+        try:
+            candidate_id,candidate_digest=_current_production_runtime_identity(slug)
+            if str(current.get('deploymentId') or '')==candidate_id:
+                current_deployment_id,current_digest=candidate_id,candidate_digest
+        except Exception:
+            current_deployment_id=''
+    if current_deployment_id:
+        deleted_at=str(detail.get('runtimeDeletedAt') or '');material='historical-app-only|'+slug+'|'+str(publication)+'|'+snapshot_id+'|'+snapshot_digest+'|'+deleted_at+'|'+current_deployment_id;deployment_id='dep_'+hashlib.sha256(material.encode()).hexdigest()[:24]
+        base,token=_executor_runtime_client()
+        payload={'deployment_id':deployment_id,'project_slug':slug,'snapshot_id':snapshot_id,'snapshot_digest':snapshot_digest,'historical_environment_digest':environment_digest,'current_deployment_id':current_deployment_id,'current_environment_digest':current_digest,'restore_mode':'application_only_current_database','application_service':'app','current_database_service':'db','trace_id':'portal-app-only-'+deployment_id[4:16]}
+        status,result=_bearer_json('POST',base+'/v1/compose-snapshots/rehydrate-application-current-database',token,payload,timeout=1800)
+        error_code=''
+        if isinstance(result,dict):
+            error=result.get('error');error_code=str(error.get('code') if isinstance(error,dict) else error or '')
+        if status in {404,405,501} or error_code in {'not_found','not_implemented'}:
+            # Executor ativo ainda não tem a rota aditiva de reidratação
+            # aplicação-only; usa a sequência equivalente já suportada.
+            return _rehydrate_historical_full_snapshot(slug,publication,detail,snapshot_id,snapshot_digest,environment_digest)
+        if status//100!=2 or not isinstance(result,dict) or result.get('ok') is not True:raise RuntimeError('Não foi possível reidratar somente a aplicação histórica com o banco atual.')
+        if str(result.get('deployment_id') or '')!=deployment_id or str(result.get('snapshot_id') or '')!=snapshot_id or str(result.get('snapshot_digest') or '')!=snapshot_digest or str(result.get('environment') or '')!='production' or result.get('applicationOnly') is not True or result.get('currentDatabaseReused') is not True or result.get('historicalDatabaseRestored') is not False or str(result.get('currentDatabaseDeploymentId') or '')!=current_deployment_id:raise RuntimeError('A reidratação retornou identidade divergente ou restaurou o banco histórico.')
+        return result
+    return _rehydrate_historical_full_snapshot(slug,publication,detail,snapshot_id,snapshot_digest,environment_digest)
 
 # Reconciled live lifecycle helpers — 2026-11-22
 def _active_compose_environment_target(slug,environment):
@@ -2425,11 +3071,74 @@ def _multiservice_remove_deployment(slug,deployment_id):
     if status//100!=2 or not isinstance(result,dict) or result.get('ok') is not True:raise RuntimeError('Não foi possível excluir os containers da publicação histórica.')
     return result
 
+def publisher_domain_intent_status():
+    """Lê a intenção de domínio declarativa do Publisher (somente leitura)."""
+    _,_,npm_token=_clients()
+    status,data=_post('http://10.62.91.25:18160/domains/list',{},npm_token,host='cloudif-publisher.internal',timeout=30)
+    if status//100!=2 or not isinstance(data,dict) or data.get('ok') is not True:raise RuntimeError('O Publisher não respondeu o estado das intenções de domínio.')
+    return {'ok':True,'count':int(data.get('count') or 0),'domains':data.get('domains') or {},'secretValuesIncluded':False}
+
+
+def publisher_domain_reconcile(intent=None,enabled=None,disabled=None,remove=None,reason='',actor='portal'):
+    """Reconcilia domínios do NPM de forma idempotente a partir de intenção declarativa.
+    `disabled` mantém o registro do domínio (enabled=false) sem apagar; `remove` é explícito e só
+    para domínios de intenção (os legados saem por /unpublish, /tenant/delete ou /stage/delete)."""
+    _,_,npm_token=_clients();payload={'actor':str(actor or 'portal')}
+    if intent is not None:payload['intent']=intent
+    if enabled:payload['enabled']=list(enabled)
+    if disabled:payload['disabled']=list(disabled)
+    if remove:payload['remove']=list(remove)
+    if reason:payload['reason']=str(reason)
+    status,data=_post('http://10.62.91.25:18160/domains/reconcile',payload,npm_token,host='cloudif-publisher.internal',timeout=120)
+    if status//100!=2 or not isinstance(data,dict) or data.get('ok') is not True:
+        detail=str(data.get('detail') or data.get('error') or '') if isinstance(data,dict) else ''
+        raise RuntimeError('O reconciliador de domínios do Publisher recusou a intenção ('+str(status)+'): '+detail)
+    return {'ok':True,'changed':bool(data.get('changed')),'hosts':int(data.get('hosts') or 0),'intentCount':int(data.get('intent_count') or 0),'backup':str(data.get('backup') or ''),'touched':data.get('touched') or [],'secretValuesIncluded':False}
+
+
+def publisher_domain_plan(intent=None,enabled=None,disabled=None,remove=None,reason=''):
+    """Simula a intenção de domínio contra o http.conf vivo sem escrever nada (guarda 422 incluída)."""
+    _,_,npm_token=_clients();payload={}
+    if intent is not None:payload['intent']=intent
+    if enabled:payload['enabled']=list(enabled)
+    if disabled:payload['disabled']=list(disabled)
+    if remove:payload['remove']=list(remove)
+    if reason:payload['reason']=str(reason)
+    status,data=_post('http://10.62.91.25:18160/domains/plan',payload,npm_token,host='cloudif-publisher.internal',timeout=60)
+    if status//100!=2 or not isinstance(data,dict) or data.get('ok') is not True:
+        detail=str(data.get('detail') or data.get('error') or '') if isinstance(data,dict) else ''
+        raise RuntimeError('O Publisher não pôde planejar a intenção de domínio ('+str(status)+'): '+detail)
+    return data
+
+
+def publisher_stage_domain(public_number,stage,number,enabled=True,reason='',actor='portal'):
+    """Declara (ou desabilita sem apagar) o domínio de um estágio W/H/P no Publisher."""
+    if stage not in {'preview','homologation','publication'}:raise ValueError('invalid_stage')
+    ident=_stage_identity(int(public_number),stage,int(number));host=ident['hostname']
+    if enabled:
+        role={'preview':'W','homologation':'H','publication':'P'}[stage]
+        return publisher_domain_reconcile(intent={host:{'enabled':True,'template':'stage','role':role,'cert':'cloudiff-wildcard'}},actor=actor)
+    return publisher_domain_reconcile(disabled=[{'host':host,'reason':reason or 'stage_disabled'}],actor=actor)
+
+
+def publisher_preview_domain(public_number,slot,enabled=True,reason='',actor='portal'):
+    """Declara/desabilita o domínio de um slot de Preview (W1 ou branch preview W2+)."""
+    return publisher_stage_domain(public_number,'preview',slot,enabled=enabled,reason=reason or 'preview_disabled',actor=actor)
+
+
 def _publisher_delete_stage(public_number,stage,number,npm_token):
     if stage not in {'preview','homologation','publication'}:raise RuntimeError('Estágio inválido para remoção no Publisher.')
-    status,data=_post('http://10.62.91.3/stage/delete',{'public_number':int(public_number),'stage':stage,'number':int(number)},npm_token,host='cloudif-publisher.internal',timeout=120)
-    if status//100!=2 or not isinstance(data,dict) or data.get('ok') is not True:raise RuntimeError('O Publisher não conseguiu remover o estágio '+stage+'.')
-    return {'ok':True,'removed':bool(data.get('removed')),'certificatePreserved':bool(data.get('certificate_preserved'))}
+    ident=_stage_identity(int(public_number),stage,int(number));host=ident['hostname']
+    # P1-D: remover estágio = disable sem delete (intenção declarativa). O registro permanece com
+    # enabled=false, o certificado é preservado e um novo /stage reabilita o mesmo host.
+    payload={'disabled':[{'host':host,'reason':'stage_delete_disabled'}],'actor':'portal'}
+    status,data=_post('http://10.62.91.25:18160/domains/reconcile',payload,npm_token,host='cloudif-publisher.internal',timeout=120)
+    if status//100==2 and isinstance(data,dict) and data.get('ok') is True:
+        return {'ok':True,'removed':False,'disabled':True,'certificatePreserved':True}
+    # Compatibilidade com Publisher anterior ao P1-D (sem /domains/reconcile): usa /stage/delete.
+    status,data=_post('http://10.62.91.25:18160/stage/delete',{'public_number':int(public_number),'stage':stage,'number':int(number)},npm_token,host='cloudif-publisher.internal',timeout=120)
+    if status//100!=2 or not isinstance(data,dict) or data.get('ok') is not True:raise RuntimeError('O Publisher não conseguiu desativar o estágio '+stage+'.')
+    return {'ok':True,'removed':bool(data.get('removed')),'disabled':bool(data.get('disabled')),'certificatePreserved':bool(data.get('certificate_preserved'))}
 
 def apply_environment_to_runtime(slug,environment,actor='portal'):
     environment=str(environment or '').strip().lower()

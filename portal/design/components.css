@@ -923,3 +923,8 @@ body.cloudif-modal-open{overflow:hidden}
 
 .academic-production,.taiga-production-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.academic-production>div,.taiga-production-metrics>div{padding:9px;background:var(--paper);border:1px solid var(--rule-soft);border-radius:var(--r-md)}.academic-production span,.taiga-production-metrics span{display:block;color:var(--ink-3);font-size:9px;text-transform:uppercase;letter-spacing:.035em}.academic-production b,.taiga-production-metrics b{display:block;margin-top:4px;font-family:var(--data);font-size:13px;overflow-wrap:anywhere}.academic-production small{display:block;margin-top:3px;color:var(--ink-3);font-size:9px}.taiga-production-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
 @media(max-width:560px){.academic-production,.taiga-production-metrics{grid-template-columns:1fr 1fr}}
+
+/* T-062: layout fixes for the Projects screen */
+.nav{align-self:start}
+.project-action-stack{grid-template-columns:1fr}
+.project-action-stack .btn{min-height:36px;padding:6px var(--s3);line-height:1.2;white-space:nowrap}

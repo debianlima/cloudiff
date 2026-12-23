@@ -12,8 +12,8 @@ from pathlib import Path
 FORGEJO_BASE='https://cloudiff.duckdns.org/git/'
 KOMODO_URL='https://komodoiff.duckdns.org/auth/oidc/login'
 MCP_URL='https://cloudiff.duckdns.org/cloudiff/mcp'
-FORGEJO_SSH_TARGET=('10.62.91.2',2222)
-POSTGRES_HOST='10.62.92.7'
+FORGEJO_SSH_TARGET=('10.62.91.26',2223)
+POSTGRES_HOST='10.62.91.27'
 TENANT_ROOT=Path('/srv/cloudif/tenants')
 SAFE_TENANT=re.compile(r'^[a-zA-Z0-9][a-zA-Z0-9_-]{0,127}$')
 POOL_PREFIX='cifremote'
@@ -156,7 +156,7 @@ def config_from_env(getter=None):
     return {'gateway_host':val('CLOUDIF_REMOTE_GATEWAY_HOST','cloudiff.duckdns.org'),'gateway_port':int(val('CLOUDIF_REMOTE_GATEWAY_PORT','443')),'gateway_enabled':str(val('CLOUDIF_REMOTE_GATEWAY_ENABLED','true')).lower() in ('1','true','yes','on'),'default_ttl':int(val('CLOUDIF_REMOTE_DEFAULT_TTL','1800')),'max_ttl':int(val('CLOUDIF_REMOTE_MAX_TTL','7200'))}
 
 def verify_internal_request(client_ip,authorization,cfg_getter=None):
-    g=cfg_getter or os.environ.get;allowed={x.strip() for x in str(g('CLOUDIF_REMOTE_GATEWAY_ALLOWED_IPS','10.62.91.3')).split(',') if x.strip()};token=str(g('CLOUDIF_REMOTE_GATEWAY_TOKEN',''))
+    g=cfg_getter or os.environ.get;allowed={x.strip() for x in str(g('CLOUDIF_REMOTE_GATEWAY_ALLOWED_IPS','10.62.91.25')).split(',') if x.strip()};token=str(g('CLOUDIF_REMOTE_GATEWAY_TOKEN',''))
     return bool(token and client_ip in allowed and hmac.compare_digest(str(authorization or ''),'Bearer '+token))
 
 def _commands(lease):

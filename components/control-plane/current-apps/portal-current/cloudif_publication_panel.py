@@ -10,6 +10,21 @@ def node24_status():
   x=json.load(open(NODE24));return {'ready':bool(x.get('ok') and x.get('status')=='ready' and not x.get('scanner_blocked')),'sbom_components':x.get('sbom_components'),'scanner_counts':x.get('scanner_counts') or {},'node_version':x.get('node_version')}
  except Exception:return {'ready':False,'node_version':'24','sbom_components':0,'scanner_counts':{}}
 
+
+PORTAL_DB='/var/lib/cloudif/portal/cloudif-portal.db'
+def _production_summary(slug):
+ try:
+  con=sqlite3.connect('file:'+PORTAL_DB+'?mode=ro',uri=True);con.row_factory=sqlite3.Row
+  row=con.execute("select version,commit_sha,public_number,published_at,detail_json from project_publications where project_slug=? and is_active=1 order by deploy_number desc limit 1",(slug,)).fetchone()
+  if not row:con.close();return {'ready':False,'status':'versioned'}
+  detail=json.loads(row['detail_json'] or '{}')
+  rel=con.execute("select artifact_image_id from production_releases where project_slug=? and is_active=1 order by publication_number desc limit 1",(slug,)).fetchone()
+  con.close()
+  digest=str((rel['artifact_image_id'] if rel else detail.get('artifactImageId')) or '')
+  return {'ready':True,'status':'published','version':row['version'],'publicNumber':int(row['public_number'] or 0),'commitSha':str(row['commit_sha'] or ''),'artifactImageId':digest,'snapshotId':str(detail.get('composeSnapshotId') or ''),'snapshotDigest':str(detail.get('snapshotDigest') or ''),'publishedAt':str(row['published_at'] or ''),'stableUrl':'https://'+str(row['public_number'])+'.cloudiff.duckdns.org/','sameArtifactAsHomologation':bool(detail.get('sameArtifactAsHomologation'))}
+ except Exception:
+  return {'ready':False,'status':'versioned'}
+
 def data(visible):
  visible=[dict(p) if not isinstance(p,dict) else p for p in visible]
  allowed={str(p.get('slug')) for p in visible if p.get('slug')}
@@ -31,8 +46,23 @@ def data(visible):
  projects=[]
  for p in visible:
   slug=p.get('slug'); hist=by.get(slug,[]); current=hist[0] if hist else None
-  projects.append({'slug':slug,'name':p.get('name') or slug,'framework_detected':(current or {}).get('framework'),'framework_selected':(current or {}).get('framework'),'runtime_policy_version':policy.get('policy_version'),'runtime_versions':policy.get('runtimes',{}).get('node',{}).get('versions',[]),'build_current':current,'build_history':hist[:10],'preview':({'ready':True,'status':preview_by[slug]['status'],'url':preview_by[slug]['url'],'expires_at':preview_by[slug]['expires_at']} if slug in preview_by else {'ready':False,'status':'not_configured'}),'production':(_prodpub.production_status(slug) if slug==_prodpub.TARGET_SLUG else {'ready':False,'status':'versioned'}),'rollback':{'ready':False,'status':'not_configured'}})
+  projects.append({'slug':slug,'name':p.get('name') or slug,'framework_detected':(current or {}).get('framework'),'framework_selected':(current or {}).get('framework'),'runtime_policy_version':policy.get('policy_version'),'runtime_versions':policy.get('runtimes',{}).get('node',{}).get('versions',[]),'build_current':current,'build_history':hist[:10],'preview':({'ready':True,'status':preview_by[slug]['status'],'url':preview_by[slug]['url'],'expires_at':preview_by[slug]['expires_at']} if slug in preview_by else {'ready':False,'status':'not_configured'}),'production':_production_summary(slug),'rollback':{'ready':False,'status':'not_configured'}})
  return {'ok':True,'policy_version':policy.get('policy_version'),'frameworks':sorted(policy.get('frameworks',{})),'projects':projects,'builds':rows,'queue':{'queued':sum(x['status']=='queued' for x in rows),'running':sum(x['status']=='running' for x in rows),'failed':sum(x['status']=='failed' for x in rows),'dead_letter':sum(x['status']=='dead_letter' for x in rows)},'production_effects_enabled':True,'secrets_exposed':False}
+
+def _identity_line(p):
+ prod=p.get('production') or {}
+ if not prod.get('ready'): return ''
+ parts=[]
+ ver=str(prod.get('version') or '')
+ if ver: parts.append('<span class="pid-version">'+html.escape(ver)+'</span>')
+ commit=str(prod.get('commitSha') or '')[:12]
+ if commit: parts.append('<span class="pid-commit">commit '+html.escape(commit)+'</span>')
+ digest=str(prod.get('snapshotDigest') or prod.get('artifactImageId') or '').replace('sha256:','')[:16]
+ if digest: parts.append('<span class="pid-digest" title="digest do artefato">digest '+html.escape(digest)+'</span>')
+ url=str(prod.get('stableUrl') or '')
+ if url: parts.append('<a class="pid-url" href="'+html.escape(url)+'">producao</a>')
+ return '<p class="publication-identity">'+' &middot; '.join(parts)+'</p>'
+
 def render(visible):
  d=data(visible);cards=[]
  for p in d['projects']:
@@ -41,6 +71,6 @@ def render(visible):
    '<article class="publication-project card">'
    '<div class="publication-head"><div>'
    f'<h2>{html.escape(p["name"])}</h2><code>{html.escape(p["slug"])}</code>'
-   '</div></div>'+controls+'</article>'
+   '</div></div>'+_identity_line(p)+controls+'</article>'
   )
  return '<section class="publication-shell publication-projects-clean">'+''.join(cards)+'</section>'
