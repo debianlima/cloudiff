@@ -5,6 +5,7 @@
 #include <string>
 #include <string_view>
 #include <vector>
+#include <set>
 
 namespace cloudiff {
 struct PublisherOptions final {
@@ -24,6 +25,11 @@ struct PublisherResponse final {
     int status{500};
     nlohmann::json body;
 };
+struct PublisherRenderOutcome final {
+    bool changed{false};
+    std::size_t hosts{0};
+    std::string backup;
+};
 class NpmPublisherProvider final {
 public:
     explicit NpmPublisherProvider(PublisherOptions options);
@@ -40,7 +46,7 @@ private:
     nlohmann::json state_;
     [[nodiscard]] std::string ensure_certificate(const std::string& name, const std::vector<std::string>& domains) const;
     void save_state_locked();
-    void render_locked();
+    PublisherRenderOutcome render_locked(const std::set<std::string>& allowed_removed_hosts);
 };
 [[nodiscard]] PublisherOptions publisher_options_from_environment();
 int run_npm_publisher_server(const PublisherOptions& options);
