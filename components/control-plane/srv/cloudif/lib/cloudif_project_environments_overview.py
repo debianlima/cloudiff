@@ -139,6 +139,15 @@ def _fixed_preview_generation(slug:str)->int:
     except Exception:return 1
 
 
+def _has_canonical_slot(slug:str)->bool:
+    if not PORTAL_DB.exists():return False
+    try:
+        with sqlite3.connect(f'file:{PORTAL_DB}?mode=ro',uri=True,timeout=10) as con:
+            row=con.execute("select 1 from project_preview_slots where project_slug=? and kind='canonical' limit 1",(slug,)).fetchone()
+        return bool(row)
+    except Exception:return False
+
+
 def _official_preview(slug:str,username:str,groups:list[str]|set[str])->dict[str,Any]:
     linked=_linked_integration_identity(slug)
     try:
@@ -157,8 +166,17 @@ def _official_preview(slug:str,username:str,groups:list[str]|set[str])->dict[str
                 'runtimeContainer':str(data.get('container') or ''),'bridgeContainer':str(data.get('bridge') or ''),
                 'sourceMode':str(data.get('sourceMode') or ''),'managedByCloudiffPreviewFlow':True,
             }
+        if data.get('ok') is True and data.get('configured') is False:
+            status_text=str(data.get('status') or data.get('reason') or 'sem imagem/source')
+            return {
+                'status':status_text,'previewId':'','buildJobId':'','commit':'',
+                'createdAt':0,'expiresAt':0,'url':'','linkMode':'','runtimeContainer':'','bridgeContainer':'',
+                'sourceMode':'','imageAvailable':bool(data.get('imageAvailable')),
+                'sourceAvailable':bool(data.get('sourceAvailable')),'materialized':False,
+                'managedByCloudiffPreviewFlow':True,
+            }
     except Exception:
-        if linked:
+        if linked and _has_canonical_slot(slug):
             number=int(linked['publicNumber']);generation=_fixed_preview_generation(slug)
             return {'status':'attention','previewId':'W'+str(generation),'buildJobId':'','commit':'','createdAt':0,'expiresAt':0,
                     'url':f'https://{number}-w{generation}-preview.cloudiff.duckdns.org/','linkMode':'forgejo_source_preview_wn',

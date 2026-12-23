@@ -1019,6 +1019,62 @@ def reconcile_stuck_provisioning(con: sqlite3.Connection, slug: str, *,
     return changed
 
 
+def unconfigured_status(con: sqlite3.Connection, slug: str) -> dict[str, Any]:
+    """Status somente-leitura de projeto sem W canônico (sem imagem/source).
+
+    Não cria linha em `project_preview_slots`, não enfileira job, não grava
+    evento e não fala com runtime: a ausência de imagem/origem nunca materializa
+    um W falso.  Slot explicitamente inexistente (W<n>) continua 404.
+    """
+    try:
+        number = public_number(con, slug)
+    except PreviewSlotError:
+        number = 0
+    return {
+        "ok": True,
+        "configured": False,
+        "materialized": False,
+        "project": slug,
+        "public_number": number,
+        "generation": 0,
+        "stageCode": "",
+        "url": "",
+        "hostname": "",
+        "healthy": False,
+        "status": "sem imagem/source",
+        "reason": "sem imagem/source",
+        "container": "",
+        "containers": [],
+        "bridge": "",
+        "runtimeKind": "",
+        "sourceMode": "",
+        "sourceCommit": "",
+        "sourceRepo": "",
+        "labels": [],
+        "sourceBranch": "",
+        "branch": "",
+        "slot": 0,
+        "canonical": False,
+        "private": True,
+        "git": {
+            "ok": False,
+            "remoteAvailable": False,
+            "status": "linked",
+            "branch": "",
+            "message": "Preview sem imagem/source; nenhum W foi materializado.",
+            "head": "",
+        },
+        "dataIsolated": True,
+        "sourceBindReadonly": True,
+        "httpsVerified": False,
+        "expiresAt": None,
+        "hardExpiresAt": None,
+        "effectsExecuted": False,
+        "secretValuesIncluded": False,
+        "secretReferencesIncluded": False,
+    }
+
+
 def status_for_slot(con: sqlite3.Connection, slug: str, user: dict[str, Any],
                     slot: int | None = None, *, external_ok: bool | None = None,
                     now: float | None = None) -> dict[str, Any]:
@@ -1031,6 +1087,8 @@ def status_for_slot(con: sqlite3.Connection, slug: str, user: dict[str, Any],
     number = public_number(con, slug)
     row = _slot_row(con, slug, slot) if slot is not None else canonical_slot_row(con, slug)
     if row is None:
+        if slot is None:
+            return unconfigured_status(con, slug)
         raise PreviewSlotError("preview_slot_not_found",
                                f"slot {'W' + str(slot) if slot else 'canônico'} não existe.", 404)
     state = str(row.get("status") or "").strip().lower()

@@ -24,6 +24,7 @@ import json
 import os
 import subprocess
 import sys
+import time
 import urllib.request
 
 ENV_FILE = "/etc/cloudif/github-integration.env"
@@ -62,15 +63,23 @@ def restart_and_verify(module) -> int:
         print("ERRO: systemctl restart %s rc=%s" % (SERVICE, result.returncode), file=sys.stderr)
         return 1
     active = subprocess.run(["systemctl", "is-active", SERVICE], capture_output=True, text=True)
-    print("service=%s" % (active.stdout.strip() or "unknown"))
-    try:
-        with urllib.request.urlopen(PORTAL_LOCAL, timeout=10) as response:
-            print("local_portal=%s" % response.status)
-    except Exception as exc:  # noqa: BLE001 - diagnóstico operacional
-        print("local_portal=error:%s" % str(exc)[:120], file=sys.stderr)
-        return 1
+    service_state = active.stdout.strip() or "unknown"
+    print("service=%s" % service_state)
+    portal_ok = False
+    last_error = ""
+    for _attempt in range(40):
+        try:
+            with urllib.request.urlopen(PORTAL_LOCAL, timeout=5) as response:
+                print("local_portal=%s" % response.status)
+                portal_ok = True
+                break
+        except Exception as exc:  # noqa: BLE001 - diagnóstico operacional
+            last_error = str(exc)[:120]
+            time.sleep(0.5)
+    if not portal_ok:
+        print("local_portal=error:%s" % last_error, file=sys.stderr)
     print_json(module.oauth_status())
-    return 0 if active.stdout.strip() == "active" else 1
+    return 0 if service_state == "active" and portal_ok else 1
 
 
 def main(argv: list[str] | None = None) -> int:

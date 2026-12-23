@@ -782,25 +782,91 @@ def ensure_base_workspace(slug,user):
     target='https://komodoiff.duckdns.org/servers/'+urllib.parse.quote(server_id,safe='')+'/container/'+urllib.parse.quote(container,safe='')+'/terminal/'+urllib.parse.quote(terminal,safe='')
     return {'ok':True,'project':slug,'public_number':num,'container':container,'baseRevision':int(base.get('base_revision') or 0),'baseImageId':str(base.get('base_image_id') or ''),'terminalUrl':target,'terminalReady':True,'secretValuesIncluded':False}
 
-def _external_ok(host):
+def _external_ok(host,healthcheck=None,category='',ssl_context=None):
     # A newly issued stage certificate can take a few seconds to become the
     # certificate served by the public edge.  Keep strict CA+hostname checking,
     # but allow bounded propagation time instead of failing the whole release on
     # the first transient mismatch.
+    # Web-app publications answer GET / (legacy contract).  The rpc-api category
+    # has no web root: its descriptor defines a JSON-RPC/MCP healthcheck (path +
+    # method) and readiness is proven only by a JSON-RPC call returning a
+    # `result` envelope (an `error` envelope is rejected).  Callers may pass the
+    # descriptor health/category explicitly; otherwise the JSON-RPC probe is the
+    # fallback after GET /, so existing web apps keep passing and an RPC API no
+    # longer needs a 200 on GET /.
     try: attempts=max(1,min(60,int(os.environ.get('CLOUDIF_PUBLICATION_HTTPS_READY_ATTEMPTS','18'))))
     except Exception: attempts=18
     try: delay=max(0.0,min(10.0,float(os.environ.get('CLOUDIF_PUBLICATION_HTTPS_READY_INTERVAL','5'))))
     except Exception: delay=5.0
-    for attempt in range(attempts):
-        req=urllib.request.Request('https://'+host+'/',headers={'User-Agent':'CloudIF-Publication-Validator/1.0'})
+    target=str(host or '').strip()
+    if not target:return False
+    hc=healthcheck if isinstance(healthcheck,dict) else {}
+    hc_protocol=str(hc.get('protocol') or '').strip().lower()
+    hc_path=str(hc.get('path') or '/mcp').strip() or '/mcp'
+    if not hc_path.startswith('/'):hc_path='/'+hc_path
+    hc_method=str(hc.get('method') or 'ping').strip() or 'ping'
+    rpc_required=bool(str(category or '').strip().lower()=='rpc-api' or hc_protocol=='json-rpc')
+    context=ssl_context or ssl.create_default_context()
+    def _get_ok():
+        req=urllib.request.Request('https://'+target+'/',headers={'User-Agent':'CloudIF-Publication-Validator/1.0'})
         try:
-            with urllib.request.urlopen(req,timeout=30,context=ssl.create_default_context()) as r:
+            with urllib.request.urlopen(req,timeout=30,context=context) as r:
                 body=r.read(200000)
-                if r.status==200 and len(body)>0:return True
-        except (urllib.error.URLError,ssl.SSLError,OSError,TimeoutError):
-            pass
+                return r.status==200 and len(body)>0
+        except (urllib.error.URLError,ssl.SSLError,OSError,TimeoutError,ValueError):return False
+    def _rpc_ok():
+        payload=json.dumps({'jsonrpc':'2.0','id':'cloudif-health','method':hc_method,'params':{}}).encode()
+        req=urllib.request.Request('https://'+target+hc_path,data=payload,method='POST',headers={'User-Agent':'CloudIF-Publication-Validator/1.0','Content-Type':'application/json','Accept':'application/json'})
+        try:
+            with urllib.request.urlopen(req,timeout=30,context=context) as r:
+                raw=r.read(200000)
+                if r.status!=200 or not raw:return False
+                try:envelope=json.loads(raw.decode('utf-8','replace'))
+                except (ValueError,UnicodeError):return False
+                if not isinstance(envelope,dict):return False
+                if envelope.get('error') is not None:return False
+                return 'result' in envelope
+        except (urllib.error.URLError,ssl.SSLError,OSError,TimeoutError,ValueError):return False
+    for attempt in range(attempts):
+        if rpc_required:
+            if _rpc_ok():return True
+        else:
+            if _get_ok():return True
+            if _rpc_ok():return True
         if attempt+1<attempts and delay:time.sleep(delay)
     return False
+
+
+def _workspace_source_image_state(slug,num=0):
+    """Leitura: existe source (repositório) e imagem de Preview? Nada é escrito."""
+    state={'status':'sem imagem/source','reason':'sem imagem/source','sourceAvailable':False,'imageAvailable':False,'materialized':False,'repositoryPresent':False,'repositoryFiles':0,'images':[]}
+    try:
+        ku,kt,_=_clients();status,data=_post(ku+'/komodo/project/runtime-inspect',{'project':slug},kt,timeout=8)
+    except Exception:
+        return state
+    if status//100!=2 or not isinstance(data,dict) or data.get('ok') is not True:return state
+    repo=data.get('repository') if isinstance(data.get('repository'),dict) else {}
+    files=int(repo.get('file_count') or 0);present=bool(repo.get('present'));commit=str(repo.get('commit') or '')
+    source_available=bool(present and (files>0 or commit))
+    images=[]
+    for c in (data.get('containers') or []):
+        if not isinstance(c,dict):continue
+        img=str(c.get('image') or '');name=str(c.get('name') or '')
+        if img and (img.startswith('cloudif/') or ('preview' in name and name.startswith('cloudif-p'))) and img not in images:images.append(img)
+    for img in (data.get('compose_images') or []):
+        if isinstance(img,str) and img and img not in images:images.append(img)
+    canonical=None
+    try:
+        con=sqlite3.connect(DB);con.row_factory=sqlite3.Row;canonical=con.execute("select slot,image,image_id from project_preview_slots where project_slug=? and kind='canonical'",(slug,)).fetchone();con.close()
+    except Exception:canonical=None
+    if canonical is not None and str(canonical['image'] or '') and str(canonical['image']) not in images:images.append(str(canonical['image']))
+    image_available=bool(images) or canonical is not None
+    if source_available and image_available:text='disponível'
+    elif source_available:text='sem imagem'
+    elif image_available:text='sem source'
+    else:text='sem imagem/source'
+    state.update({'status':text,'reason':text,'sourceAvailable':source_available,'imageAvailable':image_available,'repositoryPresent':present,'repositoryFiles':files,'images':images[:12]})
+    return state
 
 
 TARGET_SLUG='atalhos-cloudif-iff1860746'
@@ -954,7 +1020,10 @@ def preview_status(slug,user):
     if data.get('configured'):
         ident=_stage_identity(num,'preview',int(data.get('generation') or 1));data.update({'url':ident['url'],'hostname':ident['hostname'],'stageCode':ident['code']});return data
     linked_source=_source_link_preview_status(slug,num,source_link)
-    return linked_source or data
+    if linked_source:return linked_source
+    state=_workspace_source_image_state(slug,num)
+    data.update({'status':state['status'],'reason':state['reason'],'sourceAvailable':bool(state['sourceAvailable']),'imageAvailable':bool(state['imageAvailable']),'materialized':False,'effectsExecuted':False})
+    return data
 
 
 def ensure_preview(slug,user):
