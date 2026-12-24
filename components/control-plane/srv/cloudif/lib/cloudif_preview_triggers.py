@@ -480,4 +480,3 @@ def install(handler_class: Any) -> None:
 
     handler_class.do_POST = _do_post
     handler_class._preview_trigger_wrapped = True
-

@@ -1922,7 +1922,7 @@ _CARD_HTML = """<section class="ghi-card" data-gh-panel data-gh-base="__GH_BASE_
           <label class="ghi-field"><span class="ghi-label">App ID</span><input type="text" inputmode="numeric" autocomplete="off" data-gh-app-id placeholder="123456"></label>
           <label class="ghi-field"><span class="ghi-label">Installation ID</span><input type="text" inputmode="numeric" autocomplete="off" data-gh-installation-id placeholder="98765432"></label>
           <label class="ghi-field"><span class="ghi-label">Chave privada (PEM)</span>
-            <textarea rows="4" autocomplete="off" spellcheck="false" data-gh-private-key placeholder="-----BEGIN RSA PRIVATE KEY-----"></textarea>
+            <textarea rows="4" autocomplete="off" spellcheck="false" data-gh-private-key placeholder="Cole aqui a chave privada PEM do App"></textarea>
           </label>
         </div>
       </div>

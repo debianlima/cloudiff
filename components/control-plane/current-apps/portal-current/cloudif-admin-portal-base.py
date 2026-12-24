@@ -4953,7 +4953,7 @@ _CPX_SCRIPT=r"""
    publicationPreviewsStyle();
    const supported=Boolean(slug);
    const head='<header class="publication-previews-head"><div><span>Preview de branch</span><h4>Previews</h4><p>'+envEsc(supported?'Cada branch publica em um slot isolado (W2+). O W1 continua sendo o canônico de homologação e não é alterado por este painel.':'Previews de branch publicam uma URL isolada por branch, sem alterar W1, Homologação ou Produção.')+'</p></div></header>';
-   
+
    publicationEnvironmentBody.innerHTML='<section class="publication-previews" aria-label="Previews de branch">'+head+'<div id="cloudiff-branch-previews-host" class="publication-previews-host" role="region" aria-label="Slots de preview de branch"></div></section>';
    const host=publicationPreviewsHost();
    if(!host)return;
@@ -5177,7 +5177,7 @@ function publicationEnvironmentRender(){
  publicationEnvironmentLayer.addEventListener('click',event=>{const retry=event.target.closest('[data-publication-previews-retry]');if(!retry)return;event.preventDefault();publicationPreviewsUnmount();if(window.CloudIFBranchPreviews&&typeof window.CloudIFBranchPreviews.mount==='function')publicationEnvironmentRender();else window.location.reload()});
  window.addEventListener('pagehide',()=>{try{publicationPreviewsUnmount();publicationIntegrationsUnmount()}catch(_){}});
  document.addEventListener('click',event=>{const button=event.target.closest('[data-publication-environments]');if(!button)return;event.preventDefault();publicationEnvironmentOpen(button)});
- 
+
 
  const publicationDeepLink=new URLSearchParams(location.search),publicationDeepLinkProject=publicationDeepLink.get('project')||'',publicationDeepLinkOpen=publicationDeepLink.get('open')||'';
  if(publicationDeepLink.get('tab')==='publicacao'&&publicationDeepLinkProject&&['variables','release','integrations'].includes(publicationDeepLinkOpen)){

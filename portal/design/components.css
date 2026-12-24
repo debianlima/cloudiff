@@ -926,5 +926,5 @@ body.cloudif-modal-open{overflow:hidden}
 
 /* T-062: layout fixes for the Projects screen */
 .nav{align-self:start}
-.project-action-stack{grid-template-columns:1fr}
+.project-action-stack{display:grid;grid-template-columns:1fr}
 .project-action-stack .btn{min-height:36px;padding:6px var(--s3);line-height:1.2;white-space:nowrap}
