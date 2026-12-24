@@ -19,6 +19,28 @@ ID_COL_CANDIDATES = ["id", "project_id"]
 
 ACL_KEYWORDS = ["acl", "permission", "permissions", "permiss", "member", "members", "share", "policy", "policies", "access"]
 
+# Papéis aceitos na ACL do projeto. O valor legado "access" não existe em
+# nenhuma matriz de ranks e era gravado pelas telas/provisionamento antigos:
+# aqui ele é apenas reconhecido como alias de "viewer", nunca persistido.
+VALID_ACL_ROLES = ("viewer", "developer", "maintainer", "owner")
+DEFAULT_ACL_ROLE = "viewer"
+# Único alias legado tolerado: o valor "access" gravado pelas telas antigas.
+# Qualquer outro valor fora de VALID_ACL_ROLES é rejeitado por add_acl().
+LEGACY_ROLE_ALIASES = {"access": "viewer"}
+
+def normalize_acl_role(role, default=DEFAULT_ACL_ROLE):
+    """Converte alias/valor legado em um papel de VALID_ACL_ROLES."""
+    value = str(role or "").strip().lower()
+    value = LEGACY_ROLE_ALIASES.get(value, value)
+    return value if value in VALID_ACL_ROLES else default
+
+def display_acl_role(role):
+    """Papel exibido na UI: mapeia alias legado sem mascarar valores reais."""
+    value = str(role or "").strip().lower()
+    if not value:
+        return DEFAULT_ACL_ROLE
+    return LEGACY_ROLE_ALIASES.get(value, value)
+
 def h(x):
     return html.escape("" if x is None else str(x))
 
@@ -154,8 +176,7 @@ def normalize_acl_row(cfg, row):
         else:
             ptype = "principal"
 
-    if not role:
-        role = "access"
+    role = display_acl_role(role)
 
     return {
         "id": rid,
@@ -199,7 +220,7 @@ def sync_komodo_acl(slug):
                     k,v=line.split('=',1);key=k.strip();value=v.strip().strip('"').strip("'")
                     if value or key not in env: env[key]=value
         except Exception:pass
-    base=(env.get('KOMODO_AGENT_URL') or 'http://10.62.91.2:18098').rstrip('/');token=env.get('KOMODO_AGENT_TOKEN') or ''
+    base=(env.get('KOMODO_AGENT_URL') or 'http://10.62.91.26:18098').rstrip('/');token=env.get('KOMODO_AGENT_TOKEN') or ''
     if not token:return {'ok':False,'error':'komodo_agent_token_missing'}
     payload=json.dumps({'project':slug,'access':{'owner':owner,'acl':acl}}).encode()
     req=urllib.request.Request(base+'/komodo/project/authz-sync',data=payload,method='POST',headers={'Content-Type':'application/json','X-CloudIF-Token':token,'Authorization':'Bearer '+token})
@@ -243,12 +264,17 @@ def _acl_result_message(base, immediate_sync, durable):
     return " ".join(parts)
 
 
-def add_acl(slug, principal, principal_type="user", role="access", user=None):
+def add_acl(slug, principal, principal_type="user", role=DEFAULT_ACL_ROLE, user=None):
     import time as _time
 
     principal = str(principal or "").strip()
     principal_type = str(principal_type or "user").strip()
-    role = "access"
+    role = str(role or "").strip().lower()
+    role = LEGACY_ROLE_ALIASES.get(role, role)
+    if not role:
+        role = DEFAULT_ACL_ROLE
+    if role not in VALID_ACL_ROLES:
+        raise RuntimeError("Papel inválido: use viewer, developer, maintainer ou owner.")
 
     if not principal:
         raise RuntimeError("Informe usuário ou grupo.")
@@ -396,7 +422,7 @@ def render_acl_modal(slug, user=None):
   <input type="hidden" name="row_id" value="{h(r["id"])}">
   <input type="hidden" name="principal" value="{h(r["principal"])}">
   <input type="hidden" name="principal_type" value="{h(r["type"])}">
-  <input type="hidden" name="role" value="access">
+  <input type="hidden" name="role" value="{h(r["role"])}">
   <button class="btn light" type="submit">Remover</button>
 </form>
 """
@@ -406,7 +432,7 @@ def render_acl_modal(slug, user=None):
 <tr>
   <td>{h(r["type"])}</td>
   <td><strong>{h(r["principal"])}</strong></td>
-  <td>access</td>
+  <td>{h(r["role"])}</td>
   <td>{remove_button}</td>
 </tr>
 """)
@@ -462,7 +488,6 @@ def render_acl_modal(slug, user=None):
 <form class="acl-add-form" method="post" action="/cloudiff/portal/action/project_acl" onsubmit="return cloudifValidateAclSelection_{h(modal_id)}()">
   <input type="hidden" name="op" value="add">
   <input type="hidden" name="slug" value="{h(slug)}">
-  <input type="hidden" name="role" value="access">
   <input type="hidden" id="acl_principal_hidden_{h(modal_id)}" name="principal" required>
   <input type="hidden" id="acl_principal_type_hidden_{h(modal_id)}" name="principal_type" required>
 
@@ -479,6 +504,15 @@ def render_acl_modal(slug, user=None):
   <div class="cm-field">
     <label>Usuário ou grupo selecionado</label>
     <input id="acl_principal_{h(modal_id)}" disabled placeholder="Selecione um resultado da busca">
+  </div>
+
+  <div class="cm-field">
+    <label>Permissão</label>
+    <select id="acl_role_{h(modal_id)}" name="role" required>
+      <option value="viewer" selected>viewer — leitura</option>
+      <option value="developer">developer — leitura e escrita</option>
+      <option value="maintainer">maintainer — administração do projeto</option>
+    </select>
   </div>
   </div>
 
@@ -624,7 +658,7 @@ def render_acl_modal(slug, user=None):
 #{h(modal_id)} .acl-current-table td,#{h(modal_id)} .acl-current-table th{{vertical-align:middle}}
 #{h(modal_id)} .acl-search-field{{position:relative;margin:0}}
 #{h(modal_id)} .acl-search-help{{margin-top:6px;font-size:.72rem;color:var(--c-muted,#64748b)}}
-#{h(modal_id)} .acl-selection-grid{{display:grid;grid-template-columns:minmax(180px,.7fr) minmax(0,1.3fr);gap:12px}}
+#{h(modal_id)} .acl-selection-grid{{display:grid;grid-template-columns:minmax(150px,.6fr) minmax(0,1.1fr) minmax(170px,.7fr);gap:12px}}
 #{h(modal_id)} .acl-add-form{{display:grid;gap:12px}}
 #{h(modal_id)} .acl-form-actions{{display:flex;justify-content:flex-end;margin:2px 0 0}}
 #{h(modal_id)} .acl-form-actions .cm-btn{{width:auto;min-width:170px}}
@@ -729,7 +763,7 @@ def handle_project_acl_action(form, user=None):
             slug=slug,
             principal=val("principal"),
             principal_type=val("principal_type", "user"),
-            role="access",
+            role=val("role", DEFAULT_ACL_ROLE),
             user=user,
         )
 
@@ -738,7 +772,7 @@ def handle_project_acl_action(form, user=None):
             slug=slug,
             principal=val("principal"),
             principal_type=val("principal_type"),
-            role="access",
+            role=val("role"),
             row_id=val("row_id"),
             user=user,
         )

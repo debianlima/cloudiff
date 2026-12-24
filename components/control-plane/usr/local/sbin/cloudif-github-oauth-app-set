@@ -1,0 +1,154 @@
+#!/usr/bin/env python3
+"""Ativa o botão "Conectar com GitHub" (G4) do portal CloudIFF na hospedagem.
+
+Grava o GitHub OAuth App (client_id + client_secret) no OpenBao em
+homolog/data/credentials/portal/github/_oauth-app, confere o estado sem
+imprimir segredos e (por padrão) reinicia cloudif-admin-portal.service.
+
+Uso (root):
+  cloudif-github-oauth-app-set <CLIENT_ID> --secret-file <arquivo 0600>
+  cloudif-github-oauth-app-set <CLIENT_ID> < secret.txt
+  cloudif-github-oauth-app-set <CLIENT_ID>            # terminal: lê sem eco
+  cloudif-github-oauth-app-set --status
+  cloudif-github-oauth-app-set --clear [--no-restart]
+
+O client secret nunca vai para argv, log ou stdout. Sem OAuth App cadastrado
+o botão permanece desabilitado e o fallback PAT/GitHub App continua válido.
+"""
+from __future__ import annotations
+
+import argparse
+import getpass
+import importlib.util
+import json
+import os
+import subprocess
+import sys
+import time
+import urllib.request
+
+ENV_FILE = "/etc/cloudif/github-integration.env"
+MODULE_PATH = "/srv/cloudif/lib/cloudif_github_integration.py"
+SERVICE = "cloudif-admin-portal.service"
+PORTAL_LOCAL = "http://127.0.0.1:18094/cloudiff/portal/"
+
+
+def load_env(path: str) -> dict[str, str]:
+    out: dict[str, str] = {}
+    with open(path, "r", encoding="utf-8") as handle:
+        for line in handle:
+            line = line.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            key, value = line.split("=", 1)
+            out[key.strip()] = value.strip().strip('"').strip("'")
+    return out
+
+
+def load_module():
+    spec = importlib.util.spec_from_file_location("cloudif_github_integration", MODULE_PATH)
+    module = importlib.util.module_from_spec(spec)
+    assert spec.loader is not None
+    spec.loader.exec_module(module)
+    return module
+
+
+def print_json(payload: dict) -> None:
+    print(json.dumps(payload, ensure_ascii=False, sort_keys=True))
+
+
+def restart_and_verify(module) -> int:
+    result = subprocess.run(["systemctl", "restart", SERVICE], check=False)
+    if result.returncode != 0:
+        print("ERRO: systemctl restart %s rc=%s" % (SERVICE, result.returncode), file=sys.stderr)
+        return 1
+    active = subprocess.run(["systemctl", "is-active", SERVICE], capture_output=True, text=True)
+    service_state = active.stdout.strip() or "unknown"
+    print("service=%s" % service_state)
+    portal_ok = False
+    last_error = ""
+    for _attempt in range(40):
+        try:
+            with urllib.request.urlopen(PORTAL_LOCAL, timeout=5) as response:
+                print("local_portal=%s" % response.status)
+                portal_ok = True
+                break
+        except Exception as exc:  # noqa: BLE001 - diagnóstico operacional
+            last_error = str(exc)[:120]
+            time.sleep(0.5)
+    if not portal_ok:
+        print("local_portal=error:%s" % last_error, file=sys.stderr)
+    print_json(module.oauth_status())
+    return 0 if service_state == "active" and portal_ok else 1
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        prog="cloudif-github-oauth-app-set",
+        description="Ativa o botão 'Conectar com GitHub' (G4) no portal 225 via OpenBao.",
+    )
+    parser.add_argument("client_id", nargs="?", help="Client ID do GitHub OAuth App")
+    parser.add_argument("--secret-file", default="", help="arquivo 0600 com o client secret (ou use stdin)")
+    parser.add_argument("--actor", default="operador", help="autor da operação no OpenBao")
+    parser.add_argument("--status", action="store_true", help="mostra o estado OAuth atual (sem segredos)")
+    parser.add_argument("--clear", action="store_true", help="remove o OAuth App do OpenBao")
+    parser.add_argument("--no-restart", action="store_true", help="não reinicia o portal")
+    args = parser.parse_args(argv)
+
+    try:
+        os.environ.update(load_env(ENV_FILE))
+    except OSError as exc:
+        print("ERRO: não foi possível ler %s: %s" % (ENV_FILE, exc), file=sys.stderr)
+        return 2
+    module = load_module()
+
+    if args.status:
+        print_json(module.oauth_status())
+        return 0
+
+    if args.clear:
+        print_json(module.oauth_app_clear())
+        print_json(module.oauth_status())
+        if args.no_restart:
+            return 0
+        return restart_and_verify(module)
+
+    client_id = str(args.client_id or "").strip()
+    if not client_id:
+        parser.error("informe o CLIENT_ID do GitHub OAuth App (ou use --status/--clear)")
+
+    secret = ""
+    try:
+        if args.secret_file:
+            with open(args.secret_file, "r", encoding="utf-8") as handle:
+                secret = handle.read().strip()
+        elif sys.stdin.isatty():
+            secret = getpass.getpass("Client secret do GitHub OAuth App (não será exibido): ").strip()
+        else:
+            secret = sys.stdin.read().strip()
+        if not secret:
+            print("ERRO: client secret vazio (use --secret-file ou stdin)", file=sys.stderr)
+            return 2
+        result = module.oauth_app_set(client_id, secret, args.actor)
+        print_json(result)
+    except Exception as exc:  # IntegrationError ou OSError
+        code = getattr(exc, "code", "error")
+        message = getattr(exc, "message", str(exc))
+        print_json({"ok": False, "error": {"code": str(code), "message": str(message)[:240]},
+                    "secretValuesIncluded": False})
+        return 1
+    finally:
+        secret = ""
+        try:
+            del secret
+        except UnboundLocalError:
+            pass
+
+    print_json(module.oauth_status())
+    if args.no_restart:
+        return 0
+    return restart_and_verify(module)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

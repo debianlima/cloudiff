@@ -17,6 +17,13 @@ ANON_KEY="$(getenv ANON_KEY)"
 SERVICE_ROLE_KEY="$(getenv SERVICE_ROLE_KEY)"
 DASHBOARD_USERNAME="$(getenv DASHBOARD_USERNAME)"
 DASHBOARD_PASSWORD="$(getenv DASHBOARD_PASSWORD)"
+SUPABASE_PUBLISHABLE_KEY="$(getenv SUPABASE_PUBLISHABLE_KEY)"
+# CloudIFF: o consumer anon tambem aceita a chave publishable opaca (sb_publishable_*).
+# O kong-entrypoint substitui $SUPABASE_PUBLISHABLE_KEY pelo valor do ambiente do Kong.
+ANON_EXTRA=""
+if [ -n "$SUPABASE_PUBLISHABLE_KEY" ]; then
+  ANON_EXTRA=$'\n''      - key: $SUPABASE_PUBLISHABLE_KEY'
+fi
 
 [ -n "$ANON_KEY" ] || { echo "ERRO: ANON_KEY vazio em $ENV"; exit 1; }
 [ -n "$SERVICE_ROLE_KEY" ] || { echo "ERRO: SERVICE_ROLE_KEY vazio em $ENV"; exit 1; }
@@ -33,7 +40,7 @@ _transform: true
 consumers:
   - username: anon
     keyauth_credentials:
-      - key: ${ANON_KEY}
+      - key: ${ANON_KEY}${ANON_EXTRA}
 
   - username: service_role
     keyauth_credentials:

@@ -217,7 +217,8 @@ def ensure_project_acl_owner(con, slug, user):
     if type_col:
         values[type_col] = "user"
     if role_col:
-        values[role_col] = "access"
+        # "access" não existe na matriz de papéis; o dono entra como viewer.
+        values[role_col] = "viewer"
 
     names = list(values)
     con.execute(

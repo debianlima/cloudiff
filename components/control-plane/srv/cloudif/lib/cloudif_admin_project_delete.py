@@ -247,6 +247,34 @@ def projects():
         con.close()
 
 
+_DELETE_PREVIEW_FEEDBACK = """<div id="delete-preview-status" class="delete-preview-status" role="status" aria-live="polite" hidden><span class="delete-spinner" aria-hidden="true"></span><span>Gerando prévia… isso pode levar alguns segundos.</span></div>
+<style id="delete-preview-css">
+.delete-preview-status{display:flex;align-items:center;gap:10px;margin-top:12px;color:var(--cif-muted,#6b7280);font-size:.92rem}
+.delete-preview-status[hidden]{display:none}
+.delete-spinner{width:16px;height:16px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;display:inline-block;animation:delete-spin .8s linear infinite}
+@keyframes delete-spin{to{transform:rotate(360deg)}}
+.delete-preview-status button{margin-left:auto}
+</style>
+<script>
+(function(){
+  function wire(){
+    var form=document.querySelector('form[action="/cloudiff/portal/"]');
+    if(!form) return;
+    var btn=form.querySelector('[data-delete-preview]');
+    var st=document.getElementById('delete-preview-status');
+    if(!btn||!st||btn.dataset.wired==='1') return;
+    btn.dataset.wired='1';
+    form.addEventListener('submit',function(){
+      var sel=form.querySelector('select[name=slug]');
+      if(sel && !sel.value) return;
+      btn.disabled=true; btn.textContent='Gerando prévia…';
+      st.hidden=false;
+    });
+  }
+  if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded',wire);}else{wire();}
+})();
+</script>"""
+
 def preview(slug):
     project = _rows(DB, 'projects', 'slug', slug)
     if not project:
@@ -336,7 +364,7 @@ def _post_json(url, token, payload, timeout=90, host=''):
 
 def _destroy_runtime(slug, tenant, public_number=0):
     cfg=_env('/etc/cloudif/komodo-agent-client.env')
-    return _post_json((cfg.get('KOMODO_AGENT_URL') or 'http://10.62.91.2:18098').rstrip('/')+'/komodo/stack/destroy',cfg.get('KOMODO_AGENT_TOKEN',''),{'project':slug,'tenant':tenant,'public_number':int(public_number or 0),'actor':'admin-project-delete'})
+    return _post_json((cfg.get('KOMODO_AGENT_URL') or 'http://10.62.91.26:18098').rstrip('/')+'/komodo/stack/destroy',cfg.get('KOMODO_AGENT_TOKEN',''),{'project':slug,'tenant':tenant,'public_number':int(public_number or 0),'actor':'admin-project-delete'})
 
 
 def _runtime_destroy_satisfied(result):
@@ -368,7 +396,7 @@ def _accepted_result(result, reason):
 def _unpublish(public_number):
     if not public_number: return {'ok':True,'skipped':True}
     cfg=_env('/etc/cloudif/npm-publisher-client.env')
-    return _post_json('http://10.62.91.3/unpublish',cfg.get('NPM_PUBLISHER_TOKEN',''),{'public_number':int(public_number)},host='cloudif-publisher.internal')
+    return _post_json('http://10.62.91.25:18160/unpublish',cfg.get('NPM_PUBLISHER_TOKEN',''),{'public_number':int(public_number)},host='cloudif-publisher.internal')
 
 def _backup_if_exists(source, destination):
     source=Path(source);destination=Path(destination)
@@ -726,8 +754,9 @@ def render(csrf_token, selected='', result=None, allowed_slugs=None):
   <form method="get" action="/cloudiff/portal/">
     <input type="hidden" name="tab" value="admin-excluir-projeto">
     <label>Projeto<select name="slug" required><option value="">Selecione</option>{options}</select></label>
-    <button class="btn light" type="submit">Gerar prévia</button>
+    <button class="btn light" type="submit" data-delete-preview>Gerar prévia</button>
   </form>
+  {_DELETE_PREVIEW_FEEDBACK}
   {preview_html}
   {form_html}
 </section>{result_html}

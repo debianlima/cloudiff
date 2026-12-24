@@ -1,0 +1,1076 @@
+{
+  "item": "9a",
+  "title": "Consolidação de patches de runtime da 225 no Git e reconciliação de release",
+  "generated_at_utc": "2026-12-23T23:56:40Z",
+  "host": "cloudiff-hospedagem-19 (10.62.91.27)",
+  "repo": "debianlima/cloudiff",
+  "base": "e03867de72264bf8437fec3d4d87028bb15bdf02",
+  "branch": "agent/cloudiff-runtime-consolidation-20261223",
+  "head_before_docs": "6d129064f70bc3eb3e84f28644c543a82c60ddba",
+  "commits": [
+    "6d129064f70bc3eb3e84f28644c543a82c60ddba chore(runtime): sincroniza deltas concorrentes pós-snapshot (P2/G4)",
+    "ef244858968aa98244195adb4644a3c737b2cfe6 docs(reconciliation): inventário item 9a runtime 225 × Git e geradores oficiais",
+    "d7cd0ee34437bad2fdc2ff3357ece3e2ed4a3978 fix(control-plane): geradores oficiais Kong/tenant-router generalizados",
+    "190c55dd3ef75704cb6b01d8d40a4ef2cf7971ba fix(npm-publisher): domínios declarativos, lock e guarda 422 (P1-D)",
+    "6fe0e089075877717fa1386d7ec9d1923a246b02 feat(p2-p3): versiona cloudiff_p2, portal P2, wrappers e dokploy-adapter",
+    "a1768deaee92aa8d70e98a332f6ef5bcd886642f chore(runtime): consolida portal, módulos lib e wrappers da 225"
+  ],
+  "inventory": {
+    "matched": 36,
+    "differs": 35,
+    "live_only_new": 43,
+    "repo_only_not_on_225": 66,
+    "bin_repo_scripts": 32,
+    "bin_live_present": true
+  },
+  "changed_files": [
+    {
+      "repo_path": "components/control-plane/current-apps/portal-current/cloudif-admin-portal-base.py",
+      "live_path": "/srv/cloudif/app-pointers/portal-current/cloudif-admin-portal-base.py",
+      "in_base": true,
+      "repo_sha256": "7ffcccb93f9852ec1809da3b2d62ee5825294bf45ea1785315aa8c208aee8426",
+      "live_sha256": "7ffcccb93f9852ec1809da3b2d62ee5825294bf45ea1785315aa8c208aee8426",
+      "same_bytes": true,
+      "live_eol": "lf"
+    },
+    {
+      "repo_path": "components/control-plane/current-apps/portal-current/cloudif-admin-portal.py",
+      "live_path": "/srv/cloudif/app-pointers/portal-current/cloudif-admin-portal.py",
+      "in_base": true,
+      "repo_sha256": "bb006f697d58192005307afb5e60c7f9036ff295739a18a317a18c798916a520",
+      "live_sha256": "bb006f697d58192005307afb5e60c7f9036ff295739a18a317a18c798916a520",
+      "same_bytes": true,
+      "live_eol": "lf"
+    },
+    {
+      "repo_path": "components/control-plane/current-apps/portal-current/cloudif_approval_panel.py",
+      "live_path": "/srv/cloudif/app-pointers/portal-current/cloudif_approval_panel.py",
+      "in_base": true,
+      "repo_sha256": "94347ed05ea5bcfda8da0781ec8707dd2762e50b73db9d8dbd2399a3f8d19d2a",
+      "live_sha256": "94347ed05ea5bcfda8da0781ec8707dd2762e50b73db9d8dbd2399a3f8d19d2a",
+      "same_bytes": true,
+      "live_eol": "lf"
+    },
+    {
+      "repo_path": "components/control-plane/current-apps/portal-current/cloudif_branch_previews_panel.py",
+      "live_path": "/srv/cloudif/app-pointers/portal-current/cloudif_branch_previews_panel.py",
+      "in_base": false,
+      "repo_sha256": "a2db61bfaf0b2a3ffe860bc66a8895bf0f27054d180c4b3cd738c478234ecef1",
+      "live_sha256": "a2db61bfaf0b2a3ffe860bc66a8895bf0f27054d180c4b3cd738c478234ecef1",
+      "same_bytes": true,
+      "live_eol": "lf"
+    },
+    {
+      "repo_path": "components/control-plane/current-apps/portal-current/cloudif_google_oauth_panel.py",
+      "live_path": "/srv/cloudif/app-pointers/portal-current/cloudif_google_oauth_panel.py",
+      "in_base": false,
+      "repo_sha256": "0885c685327317493d13ffd649208eb0b2b2f6e14c2177dceeec215de05fef36",
+      "live_sha256": "0885c685327317493d13ffd649208eb0b2b2f6e14c2177dceeec215de05fef36",
+      "same_bytes": true,
+      "live_eol": "lf"
+    },
+    {
+      "repo_path": "components/control-plane/current-apps/portal-current/cloudif_portal_publications.py",
+      "live_path": "/srv/cloudif/app-pointers/portal-current/cloudif_portal_publications.py",
+      "in_base": true,
+      "repo_sha256": "e722abc4b382b5ab636d88bb3f6a0db1b9cdab277be7cbca1c30568c8ec6548e",
+      "live_sha256": "e722abc4b382b5ab636d88bb3f6a0db1b9cdab277be7cbca1c30568c8ec6548e",
+      "same_bytes": true,
+      "live_eol": "lf"
+    },
+    {
+      "repo_path": "components/control-plane/current-apps/portal-current/cloudif_portal_readmodel.py",
+      "live_path": "/srv/cloudif/app-pointers/portal-current/cloudif_portal_readmodel.py",
+      "in_base": true,
+      "repo_sha256": "fb66dd505a25dd3b29fdd67001267f2d3f1113eab25ada7425d671ead4883fd0",
+      "live_sha256": "fb66dd505a25dd3b29fdd67001267f2d3f1113eab25ada7425d671ead4883fd0",
+      "same_bytes": true,
+      "live_eol": "lf"
+    },
+    {
+      "repo_path": "components/control-plane/current-apps/portal-current/cloudif_publication_panel.py",
+      "live_path": "/srv/cloudif/app-pointers/portal-current/cloudif_publication_panel.py",
+      "in_base": true,
+      "repo_sha256": "66456b34b68ac823835c3edf320a7b0d931aff84731c87cec895e7fa6735e83b",
+      "live_sha256": "66456b34b68ac823835c3edf320a7b0d931aff84731c87cec895e7fa6735e83b",
+      "same_bytes": true,
+      "live_eol": "lf"
+    },
+    {
+      "repo_path": "components/control-plane/current-apps/portal-current/cloudif_remote_connections.py",
+      "live_path": "/srv/cloudif/app-pointers/portal-current/cloudif_remote_connections.py",
+      "in_base": true,
+      "repo_sha256": "beb937ab6befc35c751d0e279e5a404166c0ccc9a918606a41bbf43a4617cb36",
+      "live_sha256": "beb937ab6befc35c751d0e279e5a404166c0ccc9a918606a41bbf43a4617cb36",
+      "same_bytes": true,
+      "live_eol": "lf"
+    },
+    {
+      "repo_path": "components/control-plane/current-apps/portal-current/cloudif_ui_publications.py",
+      "live_path": "/srv/cloudif/app-pointers/portal-current/cloudif_ui_publications.py",
+      "in_base": true,
+      "repo_sha256": "10055400a0ab8db56886096a722c19dfa9b0d784f086f2fc8176c0add423be46",
+      "live_sha256": "10055400a0ab8db56886096a722c19dfa9b0d784f086f2fc8176c0add423be46",
+      "same_bytes": true,
+      "live_eol": "lf"
+    },
+    {
+      "repo_path": "components/control-plane/etc/cloudif/schemas/cloudiff-v1.schema.json",
+      "live_path": "/etc/cloudif/schemas/cloudiff-v1.schema.json",
+      "in_base": true,
+      "repo_sha256": "eb401382deb2be1760f1bb84c6d8e33c0c447e35efe8653f42b65b5fa90b2e44",
+      "live_sha256": "b89cbaa1e0711258a80ba369567e740db7a75390c18d05f4ea18f4f03270b0b6",
+      "same_bytes": false,
+      "live_eol": "crlf"
+    },
+    {
+      "repo_path": "components/control-plane/srv/cloudif/bin/cloudif-render-router-sso.sh",
+      "live_path": "/srv/cloudif/bin/cloudif-render-router-sso.sh",
+      "in_base": true,
+      "repo_sha256": "7eef769549bba8e5270f1652af365f8100e000c8e99752dbc952db4dc24b3a26",
+      "live_sha256": "7eef769549bba8e5270f1652af365f8100e000c8e99752dbc952db4dc24b3a26",
+      "same_bytes": true,
+      "live_eol": "lf"
+    },
+    {
+      "repo_path": "components/control-plane/srv/cloudif/bin/cloudif-write-kong-v134.sh",
+      "live_path": "/srv/cloudif/bin/cloudif-write-kong-v134.sh",
+      "in_base": true,
+      "repo_sha256": "233fbb2f4e369bbdfdb556f5ac38874cd2ceafce61accc3d2c2d29cf0b00fcfe",
+      "live_sha256": "233fbb2f4e369bbdfdb556f5ac38874cd2ceafce61accc3d2c2d29cf0b00fcfe",
+      "same_bytes": true,
+      "live_eol": "lf"
+    },
+    {
+      "repo_path": "components/control-plane/srv/cloudif/lib/cloudif_ad_directory_module.py",
+      "live_path": "/srv/cloudif/lib/cloudif_ad_directory_module.py",
+      "in_base": true,
+      "repo_sha256": "beb590a7df5c33caab088dc138d7fc87f72e35604f2932d4d21bb6ef9735a332",
+      "live_sha256": "beb590a7df5c33caab088dc138d7fc87f72e35604f2932d4d21bb6ef9735a332",
+      "same_bytes": true,
+      "live_eol": "lf"
+    },
+    {
+      "repo_path": "components/control-plane/srv/cloudif/lib/cloudif_ad_search_module.py",
+      "live_path": "/srv/cloudif/lib/cloudif_ad_search_module.py",
+      "in_base": true,
+      "repo_sha256": "78083d1b833c6a0235923d1a81cdaff52a2786ce582f9044cc7f69cabdac037b",
+      "live_sha256": "78083d1b833c6a0235923d1a81cdaff52a2786ce582f9044cc7f69cabdac037b",
+      "same_bytes": true,
+      "live_eol": "lf"
+    },
+    {
+      "repo_path": "components/control-plane/srv/cloudif/lib/cloudif_admin_project_delete.py",
+      "live_path": "/srv/cloudif/lib/cloudif_admin_project_delete.py",
+      "in_base": true,
+      "repo_sha256": "5359b3198bb32cd76f214599664cf02dc7b62c71630e10e021570871a4acea6b",
+      "live_sha256": "5359b3198bb32cd76f214599664cf02dc7b62c71630e10e021570871a4acea6b",
+      "same_bytes": true,
+      "live_eol": "lf"
+    },
+    {
+      "repo_path": "components/control-plane/srv/cloudif/lib/cloudif_admin_tenant_delete.py",
+      "live_path": "/srv/cloudif/lib/cloudif_admin_tenant_delete.py",
+      "in_base": true,
+      "repo_sha256": "1a8bd18bb7f2f4a726d9d6f51727fedb2ad4fec08a0e3ee66cf9c1bf735ebbf2",
+      "live_sha256": "1a8bd18bb7f2f4a726d9d6f51727fedb2ad4fec08a0e3ee66cf9c1bf735ebbf2",
+      "same_bytes": true,
+      "live_eol": "lf"
+    },
+    {
+      "repo_path": "components/control-plane/srv/cloudif/lib/cloudif_delete_git_komodo_action.py",
+      "live_path": "/srv/cloudif/lib/cloudif_delete_git_komodo_action.py",
+      "in_base": true,
+      "repo_sha256": "2e02782dd64a14fd33e5ca2e9817d0a4b84a5b85a423937a2c58c52e80e7b577",
+      "live_sha256": "2e02782dd64a14fd33e5ca2e9817d0a4b84a5b85a423937a2c58c52e80e7b577",
+      "same_bytes": true,
+      "live_eol": "lf"
+    },
+    {
+      "repo_path": "components/control-plane/srv/cloudif/lib/cloudif_frontend_v55.py",
+      "live_path": "/srv/cloudif/lib/cloudif_frontend_v55.py",
+      "in_base": true,
+      "repo_sha256": "eb0685687c0304af9b7769a3c404a5906d20b4b99bbae0291b013cac9f70e7c4",
+      "live_sha256": "eb0685687c0304af9b7769a3c404a5906d20b4b99bbae0291b013cac9f70e7c4",
+      "same_bytes": true,
+      "live_eol": "lf"
+    },
+    {
+      "repo_path": "components/control-plane/srv/cloudif/lib/cloudif_git_komodo_module.py",
+      "live_path": "/srv/cloudif/lib/cloudif_git_komodo_module.py",
+      "in_base": true,
+      "repo_sha256": "7deb69f2573fb3d5e99498610853595aa1dabdc88af849bbecab94c399f9c4f6",
+      "live_sha256": "7deb69f2573fb3d5e99498610853595aa1dabdc88af849bbecab94c399f9c4f6",
+      "same_bytes": true,
+      "live_eol": "lf"
+    },
+    {
+      "repo_path": "components/control-plane/srv/cloudif/lib/cloudif_github_feedback.py",
+      "live_path": "/srv/cloudif/lib/cloudif_github_feedback.py",
+      "in_base": false,
+      "repo_sha256": "432b7615c1cf195809f2ce0f2dc0df6accfa05103b4dbb4f09a1ddbb5c01dc1f",
+      "live_sha256": "432b7615c1cf195809f2ce0f2dc0df6accfa05103b4dbb4f09a1ddbb5c01dc1f",
+      "same_bytes": true,
+      "live_eol": "lf"
+    },
+    {
+      "repo_path": "components/control-plane/srv/cloudif/lib/cloudif_github_integration.py",
+      "live_path": "/srv/cloudif/lib/cloudif_github_integration.py",
+      "in_base": false,
+      "repo_sha256": "35c5d655c704f612ef3837eb0996e89f5ec2b5086dad3ad82633ce8fed959679",
+      "live_sha256": "35c5d655c704f612ef3837eb0996e89f5ec2b5086dad3ad82633ce8fed959679",
+      "same_bytes": true,
+      "live_eol": "lf"
+    },
+    {
+      "repo_path": "components/control-plane/srv/cloudif/lib/cloudif_github_webhook.py",
+      "live_path": "/srv/cloudif/lib/cloudif_github_webhook.py",
+      "in_base": false,
+      "repo_sha256": "dad030154edf26fd9042f91e999bd40e99e31137da419f8e0521d443d8b18f24",
+      "live_sha256": "8b26becba05223f48aecef67bbb791e5fbc4f63aa2d8758e4568f39a56333216",
+      "same_bytes": false,
+      "live_eol": "crlf"
+    },
+    {
+      "repo_path": "components/control-plane/srv/cloudif/lib/cloudif_health_cache.py",
+      "live_path": "/srv/cloudif/lib/cloudif_health_cache.py",
+      "in_base": false,
+      "repo_sha256": "5238c5bc196635ff89923a3c3ffb80e3c115b62522c57a5e6897ee3c96e5001f",
+      "live_sha256": "5238c5bc196635ff89923a3c3ffb80e3c115b62522c57a5e6897ee3c96e5001f",
+      "same_bytes": true,
+      "live_eol": "lf"
+    },
+    {
+      "repo_path": "components/control-plane/srv/cloudif/lib/cloudif_integrations_github_v2.py",
+      "live_path": "/srv/cloudif/lib/cloudif_integrations_github_v2.py",
+      "in_base": false,
+      "repo_sha256": "9c714e2d03bb3080a7a60bb58ed1518e756a6911b5c31baf404872728978e681",
+      "live_sha256": "9c714e2d03bb3080a7a60bb58ed1518e756a6911b5c31baf404872728978e681",
+      "same_bytes": true,
+      "live_eol": "lf"
+    },
+    {
+      "repo_path": "components/control-plane/srv/cloudif/lib/cloudif_portal_commit_alias.py",
+      "live_path": "/srv/cloudif/lib/cloudif_portal_commit_alias.py",
+      "in_base": false,
+      "repo_sha256": "c232fe22a1014fbb67fa98368ecfd47aff6b10c5df569ce66a7e4bcb41b70694",
+      "live_sha256": "c232fe22a1014fbb67fa98368ecfd47aff6b10c5df569ce66a7e4bcb41b70694",
+      "same_bytes": true,
+      "live_eol": "lf"
+    },
+    {
+      "repo_path": "components/control-plane/srv/cloudif/lib/cloudif_portal_publications.py",
+      "live_path": "/srv/cloudif/lib/cloudif_portal_publications.py",
+      "in_base": true,
+      "repo_sha256": "619a9abce068d1ee1b496bb6bde6c4affbc21440e33fffc895e58229332e9650",
+      "live_sha256": "619a9abce068d1ee1b496bb6bde6c4affbc21440e33fffc895e58229332e9650",
+      "same_bytes": true,
+      "live_eol": "lf"
+    },
+    {
+      "repo_path": "components/control-plane/srv/cloudif/lib/cloudif_portal_readmodel.py",
+      "live_path": "/srv/cloudif/lib/cloudif_portal_readmodel.py",
+      "in_base": true,
+      "repo_sha256": "9c4dfb6213fbd0083c8c1027272b3d98892d4d76e2b1e1089d84432fb479625f",
+      "live_sha256": "9c4dfb6213fbd0083c8c1027272b3d98892d4d76e2b1e1089d84432fb479625f",
+      "same_bytes": true,
+      "live_eol": "lf"
+    },
+    {
+      "repo_path": "components/control-plane/srv/cloudif/lib/cloudif_portal_v2_coexist.py",
+      "live_path": "/srv/cloudif/lib/cloudif_portal_v2_coexist.py",
+      "in_base": true,
+      "repo_sha256": "344c3bdafe96158458943d4d486a0327e10401af7453b475c183ab916a865d7c",
+      "live_sha256": "344c3bdafe96158458943d4d486a0327e10401af7453b475c183ab916a865d7c",
+      "same_bytes": true,
+      "live_eol": "lf"
+    },
+    {
+      "repo_path": "components/control-plane/srv/cloudif/lib/cloudif_preview_access.py",
+      "live_path": "/srv/cloudif/lib/cloudif_preview_access.py",
+      "in_base": false,
+      "repo_sha256": "f8c1ccf401e712fcbbe6b4ad4e9c7ebaae3b686bd8aea539716f7bd11e9e81f7",
+      "live_sha256": "f8c1ccf401e712fcbbe6b4ad4e9c7ebaae3b686bd8aea539716f7bd11e9e81f7",
+      "same_bytes": true,
+      "live_eol": "lf"
+    },
+    {
+      "repo_path": "components/control-plane/srv/cloudif/lib/cloudif_preview_triggers.py",
+      "live_path": "/srv/cloudif/lib/cloudif_preview_triggers.py",
+      "in_base": false,
+      "repo_sha256": "7206a901d2de0c4157deb4a49bd85ed0765ca09d7ae15e0593661109f84081ee",
+      "live_sha256": "8ba347220f83109c61a4aae100178a66a747c5b5b998201876f40d4c11839292",
+      "same_bytes": false,
+      "live_eol": "crlf"
+    },
+    {
+      "repo_path": "components/control-plane/srv/cloudif/lib/cloudif_project_acl_module.py",
+      "live_path": "/srv/cloudif/lib/cloudif_project_acl_module.py",
+      "in_base": true,
+      "repo_sha256": "676a5bdd51e275f3dc55bed1a14fdf6549ecabce3ad1e209863d11015cdb6974",
+      "live_sha256": "676a5bdd51e275f3dc55bed1a14fdf6549ecabce3ad1e209863d11015cdb6974",
+      "same_bytes": true,
+      "live_eol": "lf"
+    },
+    {
+      "repo_path": "components/control-plane/srv/cloudif/lib/cloudif_project_action_safe.py",
+      "live_path": "/srv/cloudif/lib/cloudif_project_action_safe.py",
+      "in_base": true,
+      "repo_sha256": "2703a671802e7ed600ff850d9b247dbcfa70834e5425438653dcbd538790ea69",
+      "live_sha256": "2703a671802e7ed600ff850d9b247dbcfa70834e5425438653dcbd538790ea69",
+      "same_bytes": true,
+      "live_eol": "lf"
+    },
+    {
+      "repo_path": "components/control-plane/srv/cloudif/lib/cloudif_project_environment_web.py",
+      "live_path": "/srv/cloudif/lib/cloudif_project_environment_web.py",
+      "in_base": true,
+      "repo_sha256": "a7c409cd229311f50a23a2dbe3069d638a23a1ebec48072c7ea6781dc8dd4c9d",
+      "live_sha256": "a7c409cd229311f50a23a2dbe3069d638a23a1ebec48072c7ea6781dc8dd4c9d",
+      "same_bytes": true,
+      "live_eol": "lf"
+    },
+    {
+      "repo_path": "components/control-plane/srv/cloudif/lib/cloudif_project_environments_overview.py",
+      "live_path": "/srv/cloudif/lib/cloudif_project_environments_overview.py",
+      "in_base": true,
+      "repo_sha256": "5ff4cad920d0a52058d7da3c61cb7bb625718afb3daed53e2b8aa08ffd31204e",
+      "live_sha256": "5ff4cad920d0a52058d7da3c61cb7bb625718afb3daed53e2b8aa08ffd31204e",
+      "same_bytes": true,
+      "live_eol": "lf"
+    },
+    {
+      "repo_path": "components/control-plane/srv/cloudif/lib/cloudif_project_integrations.py",
+      "live_path": "/srv/cloudif/lib/cloudif_project_integrations.py",
+      "in_base": false,
+      "repo_sha256": "5076f5ab95c7b4d66b0cee9218ff3da4eca97bcb3d4b660eeb4018225e9c8ba0",
+      "live_sha256": "92a456f9684f9c52a760a38d5754f6b385eadce60c01f798c35bec3a4fd064a0",
+      "same_bytes": false,
+      "live_eol": "crlf"
+    },
+    {
+      "repo_path": "components/control-plane/srv/cloudif/lib/cloudif_project_integrations_v2.py",
+      "live_path": "/srv/cloudif/lib/cloudif_project_integrations_v2.py",
+      "in_base": false,
+      "repo_sha256": "2f014817fab9c58b2986442cf47184c41a0509a870eb8175432e0f97a2458b07",
+      "live_sha256": "2f014817fab9c58b2986442cf47184c41a0509a870eb8175432e0f97a2458b07",
+      "same_bytes": true,
+      "live_eol": "lf"
+    },
+    {
+      "repo_path": "components/control-plane/srv/cloudif/lib/cloudif_project_provision_real.py",
+      "live_path": "/srv/cloudif/lib/cloudif_project_provision_real.py",
+      "in_base": true,
+      "repo_sha256": "f71e0e9f7ac0fc3d510a65aa3330589a18a87f5692b42d0dc1838eca4d840f8a",
+      "live_sha256": "f71e0e9f7ac0fc3d510a65aa3330589a18a87f5692b42d0dc1838eca4d840f8a",
+      "same_bytes": true,
+      "live_eol": "lf"
+    },
+    {
+      "repo_path": "components/control-plane/srv/cloudif/lib/cloudif_project_publication_config.py",
+      "live_path": "/srv/cloudif/lib/cloudif_project_publication_config.py",
+      "in_base": true,
+      "repo_sha256": "41390ff79ce2ad4273fbc97adc1e61ae76419e786e87c6864da74f563ee7f20a",
+      "live_sha256": "41390ff79ce2ad4273fbc97adc1e61ae76419e786e87c6864da74f563ee7f20a",
+      "same_bytes": true,
+      "live_eol": "lf"
+    },
+    {
+      "repo_path": "components/control-plane/srv/cloudif/lib/cloudif_project_secret_web.py",
+      "live_path": "/srv/cloudif/lib/cloudif_project_secret_web.py",
+      "in_base": true,
+      "repo_sha256": "ac7a554e150ebbad338d38483d1a3265f0cc6d9c5e52fd10936a3f9d72b51fa8",
+      "live_sha256": "ac7a554e150ebbad338d38483d1a3265f0cc6d9c5e52fd10936a3f9d72b51fa8",
+      "same_bytes": true,
+      "live_eol": "lf"
+    },
+    {
+      "repo_path": "components/control-plane/srv/cloudif/lib/cloudif_project_source_reconcile.py",
+      "live_path": "/srv/cloudif/lib/cloudif_project_source_reconcile.py",
+      "in_base": true,
+      "repo_sha256": "056450d96524fb9e19ee30408d137cd1001dd38277a67a88ce23407eea1d37df",
+      "live_sha256": "056450d96524fb9e19ee30408d137cd1001dd38277a67a88ce23407eea1d37df",
+      "same_bytes": true,
+      "live_eol": "lf"
+    },
+    {
+      "repo_path": "components/control-plane/srv/cloudif/lib/cloudif_publication_permissions.py",
+      "live_path": "/srv/cloudif/lib/cloudif_publication_permissions.py",
+      "in_base": true,
+      "repo_sha256": "a038a9559ba14981503edbd8572e60a7e7da3cf54aeea87796df23011f4c3c4e",
+      "live_sha256": "a038a9559ba14981503edbd8572e60a7e7da3cf54aeea87796df23011f4c3c4e",
+      "same_bytes": true,
+      "live_eol": "lf"
+    },
+    {
+      "repo_path": "components/control-plane/srv/cloudif/lib/cloudif_publish_site_action.py",
+      "live_path": "/srv/cloudif/lib/cloudif_publish_site_action.py",
+      "in_base": true,
+      "repo_sha256": "475085a58b6453160e42f7412e9c8a90d076873384ed3f1c75e092ab461a463a",
+      "live_sha256": "475085a58b6453160e42f7412e9c8a90d076873384ed3f1c75e092ab461a463a",
+      "same_bytes": true,
+      "live_eol": "lf"
+    },
+    {
+      "repo_path": "components/control-plane/srv/cloudif/lib/cloudif_rbac.py",
+      "live_path": "/srv/cloudif/lib/cloudif_rbac.py",
+      "in_base": true,
+      "repo_sha256": "b1e870a12cf117d80b9efd8a163696348c9b5f431589704a097997c803ef2c8b",
+      "live_sha256": "b1e870a12cf117d80b9efd8a163696348c9b5f431589704a097997c803ef2c8b",
+      "same_bytes": true,
+      "live_eol": "lf"
+    },
+    {
+      "repo_path": "components/control-plane/srv/cloudif/lib/cloudif_reconcile_client.py",
+      "live_path": "/srv/cloudif/lib/cloudif_reconcile_client.py",
+      "in_base": true,
+      "repo_sha256": "9dfbdc78ad5176c00c09b37cd3fb77dafb346ad19877664e20d10fe03185bc79",
+      "live_sha256": "9dfbdc78ad5176c00c09b37cd3fb77dafb346ad19877664e20d10fe03185bc79",
+      "same_bytes": true,
+      "live_eol": "lf"
+    },
+    {
+      "repo_path": "components/control-plane/srv/cloudif/lib/cloudif_release_manager.py",
+      "live_path": "/srv/cloudif/lib/cloudif_release_manager.py",
+      "in_base": true,
+      "repo_sha256": "f5cb59eebf7badbb55d2410fab5b195be9f2847d4a0c4c06da14ce51edcc388d",
+      "live_sha256": "f5cb59eebf7badbb55d2410fab5b195be9f2847d4a0c4c06da14ce51edcc388d",
+      "same_bytes": true,
+      "live_eol": "lf"
+    },
+    {
+      "repo_path": "components/control-plane/srv/cloudif/lib/cloudif_roles.py",
+      "live_path": "/srv/cloudif/lib/cloudif_roles.py",
+      "in_base": false,
+      "repo_sha256": "c456b47c9f4b18a159396acf66051849f291c849d085e01bf6ea973d8f284e06",
+      "live_sha256": "c456b47c9f4b18a159396acf66051849f291c849d085e01bf6ea973d8f284e06",
+      "same_bytes": true,
+      "live_eol": "lf"
+    },
+    {
+      "repo_path": "components/control-plane/srv/cloudif/lib/cloudif_ui_pages.py",
+      "live_path": "/srv/cloudif/lib/cloudif_ui_pages.py",
+      "in_base": true,
+      "repo_sha256": "f22c3dbcdb55682a060a2e6b62569c0ca604f9d0f58e64e57d55ef487a71bd31",
+      "live_sha256": "f22c3dbcdb55682a060a2e6b62569c0ca604f9d0f58e64e57d55ef487a71bd31",
+      "same_bytes": true,
+      "live_eol": "lf"
+    },
+    {
+      "repo_path": "components/control-plane/srv/cloudif/lib/cloudif_ui_publications.py",
+      "live_path": "/srv/cloudif/lib/cloudif_ui_publications.py",
+      "in_base": true,
+      "repo_sha256": "10055400a0ab8db56886096a722c19dfa9b0d784f086f2fc8176c0add423be46",
+      "live_sha256": "10055400a0ab8db56886096a722c19dfa9b0d784f086f2fc8176c0add423be46",
+      "same_bytes": true,
+      "live_eol": "lf"
+    },
+    {
+      "repo_path": "components/control-plane/srv/cloudif/lib/cloudiff_p2/__init__.py",
+      "live_path": "/srv/cloudif/lib/cloudiff_p2/__init__.py",
+      "in_base": false,
+      "repo_sha256": "6bf08dacd0e02aee2154d776ee34db02169dee3d350bcc8433b1b2c5a256fd2d",
+      "live_sha256": "6bf08dacd0e02aee2154d776ee34db02169dee3d350bcc8433b1b2c5a256fd2d",
+      "same_bytes": true,
+      "live_eol": "lf"
+    },
+    {
+      "repo_path": "components/control-plane/srv/cloudif/lib/cloudiff_p2/acl.py",
+      "live_path": "/srv/cloudif/lib/cloudiff_p2/acl.py",
+      "in_base": false,
+      "repo_sha256": "75aa167bdc14e48898d138b5b92bd85a7fb7252223fc18e6831cf76dcd7b8dfc",
+      "live_sha256": "75aa167bdc14e48898d138b5b92bd85a7fb7252223fc18e6831cf76dcd7b8dfc",
+      "same_bytes": true,
+      "live_eol": "lf"
+    },
+    {
+      "repo_path": "components/control-plane/srv/cloudif/lib/cloudiff_p2/backups.py",
+      "live_path": "/srv/cloudif/lib/cloudiff_p2/backups.py",
+      "in_base": false,
+      "repo_sha256": "8d949bddf4be092eda19832ca67f276e93938c41934c97feeb2b62346097b687",
+      "live_sha256": "8d949bddf4be092eda19832ca67f276e93938c41934c97feeb2b62346097b687",
+      "same_bytes": true,
+      "live_eol": "lf"
+    },
+    {
+      "repo_path": "components/control-plane/srv/cloudif/lib/cloudiff_p2/capacity.py",
+      "live_path": "/srv/cloudif/lib/cloudiff_p2/capacity.py",
+      "in_base": false,
+      "repo_sha256": "1c573d87b28ea616990526b4a9b908c59f511ee6b6ff9b72cab9096b2b71323c",
+      "live_sha256": "1c573d87b28ea616990526b4a9b908c59f511ee6b6ff9b72cab9096b2b71323c",
+      "same_bytes": true,
+      "live_eol": "lf"
+    },
+    {
+      "repo_path": "components/control-plane/srv/cloudif/lib/cloudiff_p2/cli.py",
+      "live_path": "/srv/cloudif/lib/cloudiff_p2/cli.py",
+      "in_base": false,
+      "repo_sha256": "bb26cff877c7eac93681661cf968c79bbc5635b94404e72455ca5b2438d36632",
+      "live_sha256": "bb26cff877c7eac93681661cf968c79bbc5635b94404e72455ca5b2438d36632",
+      "same_bytes": true,
+      "live_eol": "lf"
+    },
+    {
+      "repo_path": "components/control-plane/srv/cloudif/lib/cloudiff_p2/common.py",
+      "live_path": "/srv/cloudif/lib/cloudiff_p2/common.py",
+      "in_base": false,
+      "repo_sha256": "8f71497412e68112b11173f715ddc5c68703d854ca30e64270b3573af3ea95e0",
+      "live_sha256": "8f71497412e68112b11173f715ddc5c68703d854ca30e64270b3573af3ea95e0",
+      "same_bytes": true,
+      "live_eol": "lf"
+    },
+    {
+      "repo_path": "components/control-plane/srv/cloudif/lib/cloudiff_p2/executor.py",
+      "live_path": "/srv/cloudif/lib/cloudiff_p2/executor.py",
+      "in_base": false,
+      "repo_sha256": "e5a78a280d41268d26220ca577ba129d80913981b040c8faa751ebac572143e3",
+      "live_sha256": "8b0d4cf7b76bbf222a94fe3efd3db3df9b44ffaab9200b048b9d6647fb4f1e79",
+      "same_bytes": false,
+      "live_eol": "crlf"
+    },
+    {
+      "repo_path": "components/control-plane/srv/cloudif/lib/cloudiff_p2/export_import.py",
+      "live_path": "/srv/cloudif/lib/cloudiff_p2/export_import.py",
+      "in_base": false,
+      "repo_sha256": "b886c783aaab37dbbf11fbddceba2cac47991b74e7233df827b2adf79d188daf",
+      "live_sha256": "b886c783aaab37dbbf11fbddceba2cac47991b74e7233df827b2adf79d188daf",
+      "same_bytes": true,
+      "live_eol": "lf"
+    },
+    {
+      "repo_path": "components/control-plane/srv/cloudif/lib/cloudiff_p2/metrics.py",
+      "live_path": "/srv/cloudif/lib/cloudiff_p2/metrics.py",
+      "in_base": false,
+      "repo_sha256": "04044ddc43c6d3db56ad735930ef6e5e9b48423dc3d7d092f96a9c5870f1fb56",
+      "live_sha256": "04044ddc43c6d3db56ad735930ef6e5e9b48423dc3d7d092f96a9c5870f1fb56",
+      "same_bytes": true,
+      "live_eol": "lf"
+    },
+    {
+      "repo_path": "components/control-plane/srv/cloudif/lib/cloudiff_p2/repoint.py",
+      "live_path": "/srv/cloudif/lib/cloudiff_p2/repoint.py",
+      "in_base": false,
+      "repo_sha256": "0f0b90e3d170625c8f7486aa247de9d55bd04ee3be7cbfc1d89209bd4a822f93",
+      "live_sha256": "0f0b90e3d170625c8f7486aa247de9d55bd04ee3be7cbfc1d89209bd4a822f93",
+      "same_bytes": true,
+      "live_eol": "lf"
+    },
+    {
+      "repo_path": "components/control-plane/srv/cloudif/lib/cloudiff_p2/schedules.py",
+      "live_path": "/srv/cloudif/lib/cloudiff_p2/schedules.py",
+      "in_base": false,
+      "repo_sha256": "2faeb50750f26616d7c51f805ed9d49b1520256e5104d3bd5ea774ad844a7c02",
+      "live_sha256": "2faeb50750f26616d7c51f805ed9d49b1520256e5104d3bd5ea774ad844a7c02",
+      "same_bytes": true,
+      "live_eol": "lf"
+    },
+    {
+      "repo_path": "components/control-plane/srv/cloudif/lib/cloudiff_p2/schema.py",
+      "live_path": "/srv/cloudif/lib/cloudiff_p2/schema.py",
+      "in_base": false,
+      "repo_sha256": "bd1853f2f8fb21781c202cc92a341c41217b7bd21efb9b6a86836c7c3e9c8cfe",
+      "live_sha256": "bd1853f2f8fb21781c202cc92a341c41217b7bd21efb9b6a86836c7c3e9c8cfe",
+      "same_bytes": true,
+      "live_eol": "lf"
+    },
+    {
+      "repo_path": "components/control-plane/srv/cloudif/lib/cloudiff_p2/versions.py",
+      "live_path": "/srv/cloudif/lib/cloudiff_p2/versions.py",
+      "in_base": false,
+      "repo_sha256": "13826dea7faffe744c24fcb43f438527a40f12654e2478493bce69ca4ab774f7",
+      "live_sha256": "13826dea7faffe744c24fcb43f438527a40f12654e2478493bce69ca4ab774f7",
+      "same_bytes": true,
+      "live_eol": "lf"
+    },
+    {
+      "repo_path": "components/control-plane/srv/cloudif/lib/cloudiff_p2_portal.py",
+      "live_path": "/srv/cloudif/lib/cloudiff_p2_portal.py",
+      "in_base": false,
+      "repo_sha256": "818ac1ae48e87800da4ccbd9b772f449c9dcb285a697e624349109d915ee7d04",
+      "live_sha256": "818ac1ae48e87800da4ccbd9b772f449c9dcb285a697e624349109d915ee7d04",
+      "same_bytes": true,
+      "live_eol": "lf"
+    },
+    {
+      "repo_path": "components/control-plane/srv/cloudif/lib/endpoints.py",
+      "live_path": "/srv/cloudif/lib/endpoints.py",
+      "in_base": false,
+      "repo_sha256": "1d75bde8ce0ad613c8f5dfc91215d7a96d81b9cec48b7398df6fb8c410be4d0c",
+      "live_sha256": "1d75bde8ce0ad613c8f5dfc91215d7a96d81b9cec48b7398df6fb8c410be4d0c",
+      "same_bytes": true,
+      "live_eol": "lf"
+    },
+    {
+      "repo_path": "components/control-plane/srv/cloudif/lib/janitor.py",
+      "live_path": "/srv/cloudif/lib/janitor.py",
+      "in_base": false,
+      "repo_sha256": "59e6786c008f69dafc60eed9b9b65298c726d4a9d3ccba6f89d81b45ff053e27",
+      "live_sha256": "59e6786c008f69dafc60eed9b9b65298c726d4a9d3ccba6f89d81b45ff053e27",
+      "same_bytes": true,
+      "live_eol": "lf"
+    },
+    {
+      "repo_path": "components/control-plane/srv/cloudif/lib/preview_domains.py",
+      "live_path": "/srv/cloudif/lib/preview_domains.py",
+      "in_base": false,
+      "repo_sha256": "70b5bedce15dea50586d9033dad0e1c3931ce4adb692f349ab26e455c5789c1d",
+      "live_sha256": "70b5bedce15dea50586d9033dad0e1c3931ce4adb692f349ab26e455c5789c1d",
+      "same_bytes": true,
+      "live_eol": "lf"
+    },
+    {
+      "repo_path": "components/control-plane/srv/cloudif/lib/preview_queue.py",
+      "live_path": "/srv/cloudif/lib/preview_queue.py",
+      "in_base": false,
+      "repo_sha256": "c07cc10f6aae0ddfe06dea69f056aa13f29c84a744a50794695eb9b941b467ad",
+      "live_sha256": "c07cc10f6aae0ddfe06dea69f056aa13f29c84a744a50794695eb9b941b467ad",
+      "same_bytes": true,
+      "live_eol": "lf"
+    },
+    {
+      "repo_path": "components/control-plane/srv/cloudif/lib/preview_slots.py",
+      "live_path": "/srv/cloudif/lib/preview_slots.py",
+      "in_base": false,
+      "repo_sha256": "da0df77c1be70c507cd44aad082deeae8b613bd198f3d72e9d9b4320b9042230",
+      "live_sha256": "da0df77c1be70c507cd44aad082deeae8b613bd198f3d72e9d9b4320b9042230",
+      "same_bytes": true,
+      "live_eol": "lf"
+    },
+    {
+      "repo_path": "components/control-plane/srv/cloudif/lib/slot_reads.py",
+      "live_path": "/srv/cloudif/lib/slot_reads.py",
+      "in_base": false,
+      "repo_sha256": "1780ac3967682b491f836ede3c69623b9a384b5ab5af5a96eda629fa001685ef",
+      "live_sha256": "1780ac3967682b491f836ede3c69623b9a384b5ab5af5a96eda629fa001685ef",
+      "same_bytes": true,
+      "live_eol": "lf"
+    },
+    {
+      "repo_path": "components/control-plane/usr/local/sbin/cloudif-control-plane-sync.py",
+      "live_path": "/usr/local/sbin/cloudif-control-plane-sync.py",
+      "in_base": true,
+      "repo_sha256": "13e2672ffe268e21755b7c60eed44ae9c5d40d2e2e96e823943ac2aa4ad01ffa",
+      "live_sha256": "13e2672ffe268e21755b7c60eed44ae9c5d40d2e2e96e823943ac2aa4ad01ffa",
+      "same_bytes": true,
+      "live_eol": "lf"
+    },
+    {
+      "repo_path": "components/control-plane/usr/local/sbin/cloudif-github-feedback-worker.py",
+      "live_path": "/usr/local/sbin/cloudif-github-feedback-worker.py",
+      "in_base": false,
+      "repo_sha256": "ed6136d5f82566f86471bf043de7ad3d3bafc5457327cfed93da1bc24ea6418a",
+      "live_sha256": "ed6136d5f82566f86471bf043de7ad3d3bafc5457327cfed93da1bc24ea6418a",
+      "same_bytes": true,
+      "live_eol": "lf"
+    },
+    {
+      "repo_path": "components/control-plane/usr/local/sbin/cloudif-github-oauth-app-set",
+      "live_path": "/usr/local/sbin/cloudif-github-oauth-app-set",
+      "in_base": false,
+      "repo_sha256": "5eb0d080af8ee94f7708e3e686377263ece7b0187c28161cce025ee0a29be685",
+      "live_sha256": "5eb0d080af8ee94f7708e3e686377263ece7b0187c28161cce025ee0a29be685",
+      "same_bytes": true,
+      "live_eol": "lf"
+    },
+    {
+      "repo_path": "components/control-plane/usr/local/sbin/cloudif-github-openbao-renew",
+      "live_path": "/usr/local/sbin/cloudif-github-openbao-renew",
+      "in_base": false,
+      "repo_sha256": "b07d5d860ee03c0d0c12d18b47da533abe1798392c36a5ab316fdcf342260054",
+      "live_sha256": "b07d5d860ee03c0d0c12d18b47da533abe1798392c36a5ab316fdcf342260054",
+      "same_bytes": true,
+      "live_eol": "lf"
+    },
+    {
+      "repo_path": "components/control-plane/usr/local/sbin/cloudif-portal-refresh-cache.py",
+      "live_path": "/usr/local/sbin/cloudif-portal-refresh-cache.py",
+      "in_base": true,
+      "repo_sha256": "5aaf32f8158488646316732da989fb4c8d329204b352b4e1a4f3410fd8a48734",
+      "live_sha256": "5aaf32f8158488646316732da989fb4c8d329204b352b4e1a4f3410fd8a48734",
+      "same_bytes": true,
+      "live_eol": "lf"
+    },
+    {
+      "repo_path": "components/control-plane/usr/local/sbin/cloudif-preview-access.py",
+      "live_path": "/usr/local/sbin/cloudif-preview-access.py",
+      "in_base": false,
+      "repo_sha256": "304408fc4ec860a9d6ace3b2347120c26c4c75d21a649537ef159c29fbf6d012",
+      "live_sha256": "304408fc4ec860a9d6ace3b2347120c26c4c75d21a649537ef159c29fbf6d012",
+      "same_bytes": true,
+      "live_eol": "lf"
+    },
+    {
+      "repo_path": "components/control-plane/usr/local/sbin/cloudif-preview-auth-gate.py",
+      "live_path": "/usr/local/sbin/cloudif-preview-auth-gate.py",
+      "in_base": false,
+      "repo_sha256": "d68a6b961b4aaa70e779cfbf7c5bfd22088886873b770ddbe93369416a0c30fb",
+      "live_sha256": "d68a6b961b4aaa70e779cfbf7c5bfd22088886873b770ddbe93369416a0c30fb",
+      "same_bytes": true,
+      "live_eol": "lf"
+    },
+    {
+      "repo_path": "components/control-plane/usr/local/sbin/cloudif-publication-worker.py",
+      "live_path": "/usr/local/sbin/cloudif-publication-worker.py",
+      "in_base": true,
+      "repo_sha256": "81f28e76e3fb52ba89a2f698377d7964f189550a503114eaff5d0b681f03163f",
+      "live_sha256": "81f28e76e3fb52ba89a2f698377d7964f189550a503114eaff5d0b681f03163f",
+      "same_bytes": true,
+      "live_eol": "lf"
+    },
+    {
+      "repo_path": "components/control-plane/usr/local/sbin/cloudif-sgrep-w1-metadata-sync.py",
+      "live_path": "/usr/local/sbin/cloudif-sgrep-w1-metadata-sync.py",
+      "in_base": false,
+      "repo_sha256": "33ae4a8008b9c1d73925ade35be1815425b0df7ef3a875b59efb3db58b83f3e0",
+      "live_sha256": "33ae4a8008b9c1d73925ade35be1815425b0df7ef3a875b59efb3db58b83f3e0",
+      "same_bytes": true,
+      "live_eol": "lf"
+    },
+    {
+      "repo_path": "components/control-plane/usr/local/sbin/cloudif-tenant-guard.py",
+      "live_path": "/usr/local/sbin/cloudif-tenant-guard.py",
+      "in_base": true,
+      "repo_sha256": "6cff9a4f85215f007f86b69750d6ab6c6dd96fcbd79b73e11940076a22656b2c",
+      "live_sha256": "6cff9a4f85215f007f86b69750d6ab6c6dd96fcbd79b73e11940076a22656b2c",
+      "same_bytes": true,
+      "live_eol": "lf"
+    },
+    {
+      "repo_path": "components/control-plane/usr/local/sbin/cloudiff-docker-metrics.py",
+      "live_path": "/usr/local/sbin/cloudiff-docker-metrics.py",
+      "in_base": false,
+      "repo_sha256": "1a59a27512c5904a6aaf558fae19d23a12ddffa743fc9f43e4d70f5c6f338abd",
+      "live_sha256": "1a59a27512c5904a6aaf558fae19d23a12ddffa743fc9f43e4d70f5c6f338abd",
+      "same_bytes": true,
+      "live_eol": "lf"
+    },
+    {
+      "repo_path": "components/control-plane/usr/local/sbin/cloudiff-p2",
+      "live_path": "/usr/local/sbin/cloudiff-p2",
+      "in_base": false,
+      "repo_sha256": "d6c466074c2f6216cb8f42498ce50f40dc06bcef7b263a8fb65fcb9540b07bdb",
+      "live_sha256": "d6c466074c2f6216cb8f42498ce50f40dc06bcef7b263a8fb65fcb9540b07bdb",
+      "same_bytes": true,
+      "live_eol": "lf"
+    },
+    {
+      "repo_path": "components/control-plane/usr/local/sbin/cloudiff-p2-metrics-cycle",
+      "live_path": "/usr/local/sbin/cloudiff-p2-metrics-cycle",
+      "in_base": false,
+      "repo_sha256": "5b3855945613504fb0b9dfc8af3a644cc49d7b287ba0c283a68bad2f34d950a0",
+      "live_sha256": "5b3855945613504fb0b9dfc8af3a644cc49d7b287ba0c283a68bad2f34d950a0",
+      "same_bytes": true,
+      "live_eol": "lf"
+    },
+    {
+      "repo_path": "components/control-plane/usr/local/sbin/cloudiff-portal-metrics-exporter.py",
+      "live_path": "/usr/local/sbin/cloudiff-portal-metrics-exporter.py",
+      "in_base": false,
+      "repo_sha256": "59915510391d90521dd9e8561df2e08220967af5f260745f5246219e1fdfb21a",
+      "live_sha256": "59915510391d90521dd9e8561df2e08220967af5f260745f5246219e1fdfb21a",
+      "same_bytes": true,
+      "live_eol": "lf"
+    },
+    {
+      "repo_path": "contratos/npm-publisher.schema.json",
+      "live_path": null,
+      "in_base": true,
+      "repo_sha256": "cd9b970ea859c4c15b8342f9adb1e5a3b187a8ca0637524c837c48e4e9e91e9c"
+    },
+    {
+      "repo_path": "include/cloudiff/npm_publisher_provider.hpp",
+      "live_path": null,
+      "in_base": true,
+      "repo_sha256": "ca2fae2c88d581dddf93cdda60596f0d766420c0a97b838aa507ae3e3d3a3277"
+    },
+    {
+      "repo_path": "portal/design/components.css",
+      "live_path": "/srv/cloudif/lib-releases/portal-v2/preview-branch-v2-ui-c3f33a6f-20261207T1320Z/design/components.css",
+      "in_base": true,
+      "repo_sha256": "73d32c75a90353625b74d36a349072aefa8f65455d8b2f2a79708a5744724dc3",
+      "live_sha256": "73d32c75a90353625b74d36a349072aefa8f65455d8b2f2a79708a5744724dc3",
+      "same_bytes": true,
+      "live_eol": "lf"
+    },
+    {
+      "repo_path": "portal/design/publication-integrations.js",
+      "live_path": "/srv/cloudif/lib-releases/portal-v2/preview-branch-v2-ui-c3f33a6f-20261207T1320Z/design/publication-integrations.js",
+      "in_base": false,
+      "repo_sha256": "e6a9bcdb19ace87872e862ccd191ecc6afbdfde70bfa53370350f24db52e2856",
+      "live_sha256": "af5e6067469b35f1e742d3cfefa9f59a273952e3e7b28afef485165236a42a8d",
+      "same_bytes": false,
+      "live_eol": "crlf"
+    },
+    {
+      "repo_path": "portal/design/publication-preview-access.js",
+      "live_path": "/srv/cloudif/lib-releases/portal-v2/preview-branch-v2-ui-c3f33a6f-20261207T1320Z/design/publication-preview-access.js",
+      "in_base": false,
+      "repo_sha256": "f2df6e0b978421fc6068875c1804319fedc6b651eba812a2260acfcdfad7d07e",
+      "live_sha256": "f2df6e0b978421fc6068875c1804319fedc6b651eba812a2260acfcdfad7d07e",
+      "same_bytes": true,
+      "live_eol": "lf"
+    },
+    {
+      "repo_path": "portal/design/publication-release.js",
+      "live_path": "/srv/cloudif/lib-releases/portal-v2/preview-branch-v2-ui-c3f33a6f-20261207T1320Z/design/publication-release.js",
+      "in_base": true,
+      "repo_sha256": "2f7a6d93d16ca0b5bada49ea11f44d164ac898011942844671e38d73576e2c83",
+      "live_sha256": "2f7a6d93d16ca0b5bada49ea11f44d164ac898011942844671e38d73576e2c83",
+      "same_bytes": true,
+      "live_eol": "lf"
+    },
+    {
+      "repo_path": "portal/design/publications.css",
+      "live_path": "/srv/cloudif/lib-releases/portal-v2/preview-branch-v2-ui-c3f33a6f-20261207T1320Z/design/publications.css",
+      "in_base": true,
+      "repo_sha256": "59b67e0a75fc6df70f023161579660f290e57a537fa20bd9fb9de6b36de17543",
+      "live_sha256": "59b67e0a75fc6df70f023161579660f290e57a537fa20bd9fb9de6b36de17543",
+      "same_bytes": true,
+      "live_eol": "lf"
+    },
+    {
+      "repo_path": "src/agent/npm_publisher_provider.cpp",
+      "live_path": null,
+      "in_base": true,
+      "repo_sha256": "bf90f0e5399b026b257ba477dc6d28919277bf5a2fe9cdf1f620658e4a576369"
+    },
+    {
+      "repo_path": "src/dokploy-adapter/cmd/dokploy-adapter/main.go",
+      "live_path": null,
+      "in_base": false,
+      "repo_sha256": "d78d1dda4a058e0f995673416d2ded3d99b499d2a25b98da8d04032eabc15c6c"
+    },
+    {
+      "repo_path": "src/dokploy-adapter/go.mod",
+      "live_path": null,
+      "in_base": false,
+      "repo_sha256": "68b070fbd177c82f45adf512b1cf4a2ac68bd8dedac05fa1bb4ad8b57efb1aec"
+    },
+    {
+      "repo_path": "src/dokploy-adapter/internal/adapter/adapter.go",
+      "live_path": null,
+      "in_base": false,
+      "repo_sha256": "0cc74069c2397930f10df1e190734991cf28e9e1e44f345c1df87d8fb37333c5"
+    },
+    {
+      "repo_path": "src/dokploy-adapter/internal/adapter/adapter_test.go",
+      "live_path": null,
+      "in_base": false,
+      "repo_sha256": "cbc1f3067e18c49fd26b4fe7d8df2bf811eefde153fa6afb8699bf71d92842f4"
+    },
+    {
+      "repo_path": "src/dokploy-adapter/internal/dokploy/client.go",
+      "live_path": null,
+      "in_base": false,
+      "repo_sha256": "1812ba216c572b1fb6730daffde0bdc95d9236f7a91a2ea7c1cbc3f193c696dc"
+    },
+    {
+      "repo_path": "src/dokploy-adapter/internal/dokploy/client_test.go",
+      "live_path": null,
+      "in_base": false,
+      "repo_sha256": "f1d4ae545fc0bf96696ba756b521fac3168401fa235e9d85764f71d5b805d4a8"
+    },
+    {
+      "repo_path": "src/dokploy-adapter/internal/mapping/mapping.go",
+      "live_path": null,
+      "in_base": false,
+      "repo_sha256": "b86e03736cc73701961d73aec699a53755040d08108e1a16213b5f82db7ec0b2"
+    },
+    {
+      "repo_path": "src/dokploy-adapter/internal/mapping/mapping_test.go",
+      "live_path": null,
+      "in_base": false,
+      "repo_sha256": "6117c10608ad837cdfd9f33b4fa4d987ccf02dbc87f6ea94f12c68a783f60c3f"
+    },
+    {
+      "repo_path": "src/dokploy-adapter/internal/openbao/openbao.go",
+      "live_path": null,
+      "in_base": false,
+      "repo_sha256": "f4bd9068088a341d34674d209c4021a9c17f18f551cd8b6a8ada6226f454c64b"
+    },
+    {
+      "repo_path": "src/dokploy-adapter/internal/openbao/openbao_test.go",
+      "live_path": null,
+      "in_base": false,
+      "repo_sha256": "cae651dbe524971dd3c51dae4a688e30574e4d9fd139f6065d67f9e301b8e572"
+    }
+  ],
+  "eol_crlf_normalized_to_lf": [
+    "components/control-plane/etc/cloudif/schemas/cloudiff-v1.schema.json",
+    "components/control-plane/srv/cloudif/lib/cloudif_github_webhook.py",
+    "components/control-plane/srv/cloudif/lib/cloudif_preview_triggers.py",
+    "components/control-plane/srv/cloudif/lib/cloudif_project_integrations.py",
+    "components/control-plane/srv/cloudif/lib/cloudiff_p2/executor.py",
+    "portal/design/publication-integrations.js"
+  ],
+  "bin_scripts": [
+    {
+      "path": "/srv/cloudif/bin/README.md",
+      "sha256": "ff5611acb85afbb6d65567f25227fc4005fe0d302fcb0274dd403408e79e0bde",
+      "repo_sha256_base": "ff5611acb85afbb6d65567f25227fc4005fe0d302fcb0274dd403408e79e0bde"
+    },
+    {
+      "path": "/srv/cloudif/bin/cloudif-apply-router-academic-access-v1.sh",
+      "sha256": "7662111a4c45a704d869550e9acc63b8976163b3fb97a2f939fa74b953c6a9f8",
+      "repo_sha256_base": "7662111a4c45a704d869550e9acc63b8976163b3fb97a2f939fa74b953c6a9f8"
+    },
+    {
+      "path": "/srv/cloudif/bin/cloudif-apply-router-authz-v233.sh",
+      "sha256": "5f94a3c1505cd70d4cefd22f97e1b4a66e3526af1b144c84531f52f94a4ac264",
+      "repo_sha256_base": "5f94a3c1505cd70d4cefd22f97e1b4a66e3526af1b144c84531f52f94a4ac264"
+    },
+    {
+      "path": "/srv/cloudif/bin/cloudif-apply-router-missing-upstream-v253.sh",
+      "sha256": "cec73b79c11cd50c95cf315cebb5a31a47e301614e339479ffe42bde5a3cb870",
+      "repo_sha256_base": "cec73b79c11cd50c95cf315cebb5a31a47e301614e339479ffe42bde5a3cb870"
+    },
+    {
+      "path": "/srv/cloudif/bin/cloudif-apply-router-portal-v1.sh",
+      "sha256": "b68d5003afba36fac6dd3a896601b92051b2b9d778cf96bbebe471dd6730339a",
+      "repo_sha256_base": "b68d5003afba36fac6dd3a896601b92051b2b9d778cf96bbebe471dd6730339a"
+    },
+    {
+      "path": "/srv/cloudif/bin/cloudif-auto-ensure-supabase-tenant.sh",
+      "sha256": "22164bb05d459f16cba28b7b8246d070a5fc84b262385252c914119025d59fcf",
+      "repo_sha256_base": "22164bb05d459f16cba28b7b8246d070a5fc84b262385252c914119025d59fcf"
+    },
+    {
+      "path": "/srv/cloudif/bin/cloudif-create-tenant.real.sh",
+      "sha256": "7ccdb7ae711785f5bcf02712d0330665ccc1f7f04bba61b55a80336238357d6a",
+      "repo_sha256_base": "7ccdb7ae711785f5bcf02712d0330665ccc1f7f04bba61b55a80336238357d6a"
+    },
+    {
+      "path": "/srv/cloudif/bin/cloudif-create-tenant.sh",
+      "sha256": "7bd60eb8c84482cf9760d168d1e9983ee4ffc9cefe9dd14da110a962a8d43094",
+      "repo_sha256_base": "7bd60eb8c84482cf9760d168d1e9983ee4ffc9cefe9dd14da110a962a8d43094"
+    },
+    {
+      "path": "/srv/cloudif/bin/cloudif-ensure-tenant-certificate.sh",
+      "sha256": "c8a5195b83942fc309c442a7965277b66cbc2f024deebc1ce76f4b4748804237",
+      "repo_sha256_base": "c8a5195b83942fc309c442a7965277b66cbc2f024deebc1ce76f4b4748804237"
+    },
+    {
+      "path": "/srv/cloudif/bin/cloudif-env-set.py",
+      "sha256": "224e6c5613981761eef777b24bce165ec96ef0d970b09a0f8be368c82448409e",
+      "repo_sha256_base": "224e6c5613981761eef777b24bce165ec96ef0d970b09a0f8be368c82448409e"
+    },
+    {
+      "path": "/srv/cloudif/bin/cloudif-fast-ensure-tenant.sh",
+      "sha256": "878c3c2f6e77c8b2202f9078a6f9ea5fba9f01b960997ba2cdd8956624162a25",
+      "repo_sha256_base": "878c3c2f6e77c8b2202f9078a6f9ea5fba9f01b960997ba2cdd8956624162a25"
+    },
+    {
+      "path": "/srv/cloudif/bin/cloudif-fix-compose-db-internal-port.sh",
+      "sha256": "f6b7dd54817443b40ff375ccb28cc3eba3b1e87f358530e2c6862fd4d1848334",
+      "repo_sha256_base": "f6b7dd54817443b40ff375ccb28cc3eba3b1e87f358530e2c6862fd4d1848334"
+    },
+    {
+      "path": "/srv/cloudif/bin/cloudif-forja-client.py",
+      "sha256": "6df38fa0f3d54e3adfac3fa25610e19248e40033078ecc9a7e0cc934b9b8d53d",
+      "repo_sha256_base": "6df38fa0f3d54e3adfac3fa25610e19248e40033078ecc9a7e0cc934b9b8d53d"
+    },
+    {
+      "path": "/srv/cloudif/bin/cloudif-integrations-cli.py",
+      "sha256": "71a160a313c30ef7f0534276136346f9428a458391656e6b71bc572809298087",
+      "repo_sha256_base": "71a160a313c30ef7f0534276136346f9428a458391656e6b71bc572809298087"
+    },
+    {
+      "path": "/srv/cloudif/bin/cloudif-jwt.py",
+      "sha256": "4ec5237b27a0c401cdc66dd1d6db1c90bb8135b5841878af001d968287c5efba",
+      "repo_sha256_base": "4ec5237b27a0c401cdc66dd1d6db1c90bb8135b5841878af001d968287c5efba"
+    },
+    {
+      "path": "/srv/cloudif/bin/cloudif-patch-strict-project-entry.sh",
+      "sha256": "96e3e999ede2edf2b50f181a1470c531344ff25b79da1e6df41ec904a57a556f",
+      "repo_sha256_base": "96e3e999ede2edf2b50f181a1470c531344ff25b79da1e6df41ec904a57a556f"
+    },
+    {
+      "path": "/srv/cloudif/bin/cloudif-project-integrate.sh",
+      "sha256": "7f414cea6bf9eb0bccdc517b7cdccf57d377e8be23e58600a4fbee54e90cd062",
+      "repo_sha256_base": "7f414cea6bf9eb0bccdc517b7cdccf57d377e8be23e58600a4fbee54e90cd062"
+    },
+    {
+      "path": "/srv/cloudif/bin/cloudif-project-orchestrator-v3.py",
+      "sha256": "12b98644bb10bb8c49586b4a8177b5b5b56810e6f40ca0af93b08426b9e11637",
+      "repo_sha256_base": "12b98644bb10bb8c49586b4a8177b5b5b56810e6f40ca0af93b08426b9e11637"
+    },
+    {
+      "path": "/srv/cloudif/bin/cloudif-project-orchestrator-v4.py",
+      "sha256": "d102a13cdfba9f68f1ce8231ec531c892f1fdeb04f3ff08a7941028a9850ea83",
+      "repo_sha256_base": "d102a13cdfba9f68f1ce8231ec531c892f1fdeb04f3ff08a7941028a9850ea83"
+    },
+    {
+      "path": "/srv/cloudif/bin/cloudif-render-router-sso.sh",
+      "sha256": "7eef769549bba8e5270f1652af365f8100e000c8e99752dbc952db4dc24b3a26",
+      "repo_sha256_base": "6ed7fc67a3410e76b724fcc37d9061c95bd23320a8af5e2c3a40b7ffabefc4ba"
+    },
+    {
+      "path": "/srv/cloudif/bin/cloudif-render-router.sh",
+      "sha256": "f47db05b14b40d9879d7aafa9cff00205a9fd8554b0122489130a8f5917427d3",
+      "repo_sha256_base": "f47db05b14b40d9879d7aafa9cff00205a9fd8554b0122489130a8f5917427d3"
+    },
+    {
+      "path": "/srv/cloudif/bin/cloudif-sanitize-compose.sh",
+      "sha256": "76fb0793077bebe215d17cd90b51ebec525bd4680e85c77f9b4069f8af043c34",
+      "repo_sha256_base": "76fb0793077bebe215d17cd90b51ebec525bd4680e85c77f9b4069f8af043c34"
+    },
+    {
+      "path": "/srv/cloudif/bin/cloudif-supabase-ensure-project-hooks.sh",
+      "sha256": "515ac7f9c86860bb0c36fb4b0114c729a9c2da378c165ef13f5548b461b4494f",
+      "repo_sha256_base": "515ac7f9c86860bb0c36fb4b0114c729a9c2da378c165ef13f5548b461b4494f"
+    },
+    {
+      "path": "/srv/cloudif/bin/cloudif-supabase-ensure-user-tenant.sh",
+      "sha256": "f0f8cb04bbafc2fe3180a2b74a9f71f53ebd4fa8add2a17f0694ce64f4cc77df",
+      "repo_sha256_base": "f0f8cb04bbafc2fe3180a2b74a9f71f53ebd4fa8add2a17f0694ce64f4cc77df"
+    },
+    {
+      "path": "/srv/cloudif/bin/cloudif-sync-db-passwords-v2.sh",
+      "sha256": "21b7487eb5cc293e425f035202059612e4a6ac258327a59e99c8413638cb59f4",
+      "repo_sha256_base": "21b7487eb5cc293e425f035202059612e4a6ac258327a59e99c8413638cb59f4"
+    },
+    {
+      "path": "/srv/cloudif/bin/cloudif-sync-db-passwords.sh",
+      "sha256": "4b87c1657d89bc94c44b67f3ca5a32fd04500769d5c9002e35d77fa27a518476",
+      "repo_sha256_base": "4b87c1657d89bc94c44b67f3ca5a32fd04500769d5c9002e35d77fa27a518476"
+    },
+    {
+      "path": "/srv/cloudif/bin/cloudif-tenant-access-check.py",
+      "sha256": "5be5706883ddbc8902317d335fdb6845313f1c506858f7f8705a3055e588f9cc",
+      "repo_sha256_base": "5be5706883ddbc8902317d335fdb6845313f1c506858f7f8705a3055e588f9cc"
+    },
+    {
+      "path": "/srv/cloudif/bin/cloudif-tenant-deep-check-v2.sh",
+      "sha256": "de20630b153148a0bb35815302067395ce79ab2bc2b6366498461d8231738513",
+      "repo_sha256_base": "de20630b153148a0bb35815302067395ce79ab2bc2b6366498461d8231738513"
+    },
+    {
+      "path": "/srv/cloudif/bin/cloudif-tenant-deep-check.sh",
+      "sha256": "b73a0eff235764c1de75472be5886d71d52118df9ffd1b84564c7a12bc473831",
+      "repo_sha256_base": "b73a0eff235764c1de75472be5886d71d52118df9ffd1b84564c7a12bc473831"
+    },
+    {
+      "path": "/srv/cloudif/bin/cloudif-tune-router-nginx-limits-v238.sh",
+      "sha256": "fee2edcf17fb878a5572afaa1c1d25bf52d12c2611e9b12a0b30a0b84bbdfa1a",
+      "repo_sha256_base": "fee2edcf17fb878a5572afaa1c1d25bf52d12c2611e9b12a0b30a0b84bbdfa1a"
+    },
+    {
+      "path": "/srv/cloudif/bin/cloudif-v2-audit.sh",
+      "sha256": "c19ba69fbc09b17fdf689f316cb31837afd35e91f543f13af34abe2e26d9fd70",
+      "repo_sha256_base": "c19ba69fbc09b17fdf689f316cb31837afd35e91f543f13af34abe2e26d9fd70"
+    },
+    {
+      "path": "/srv/cloudif/bin/cloudif-write-kong-v134.sh",
+      "sha256": "233fbb2f4e369bbdfdb556f5ac38874cd2ceafce61accc3d2c2d29cf0b00fcfe",
+      "repo_sha256_base": "98f8b5e1626a3afef55c6c2d8b71f91dd446c0411c8db2045316e34dc3abe17f"
+    }
+  ],
+  "live_pointer": "/srv/cloudif/app-releases/portal/item9a-ef24485-20261223T233512Z",
+  "pending": [
+    "PR não deve ser mergeado sem revisão (instrução do item 9a).",
+    "Patch Go da categoria RPC (komodo-agent rpc-api) tratado em branch/PR próprio sobre a branch agent/cloudiff-go-agents-20261222 (PR #101), pois main ainda não contém src/agents-go.",
+    "cloudif_portal_publications.py e cloudif_portal_readmodel.py da pasta de release continuam cópias antigas não carregadas (launcher inserts /srv/cloudif/lib no início do sys.path).",
+    "P2 versions activate/rollback ainda é metadado (auditoria final) — corrigido em edição concorrente na 225 após este snapshot? ver docs/auditoria.",
+    "pghd-contexto descriptor rpc-api e .cloudif/runtime.json: commit pelo repo do projeto (debianlima/pghd-contexto)."
+  ]
+}

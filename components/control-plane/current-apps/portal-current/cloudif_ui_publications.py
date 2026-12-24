@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 import html
 import json
+import re
 import sqlite3
 import glob
 import os
 import urllib.request
 import cloudif_portal_readmodel as _rm
-import cloudif_db_stage_panel as _db_panel
 
 DB='/var/lib/cloudif/portal/cloudif-portal.db'
 
@@ -22,7 +22,7 @@ def _rows(slug):
                   from production_releases r
                   left join publication_candidates c
                     on c.project_slug=r.project_slug and c.candidate_number=r.candidate_number
-                 where r.project_slug=? and r.status='published'
+                 where r.project_slug=? and r.status in ('published','archived')
                  order by r.publication_number desc
             """,(slug,))]
         except sqlite3.OperationalError:
@@ -43,6 +43,41 @@ def _rows(slug):
         con.close(); return rows
     except Exception:
         return []
+def _artifact_identity(row):
+    try:
+        detail=json.loads(row.get('detail_json') or '{}')
+    except (TypeError,ValueError):
+        detail={}
+    if not isinstance(detail,dict):detail={}
+    snapshot=str(detail.get('snapshotDigest') or '')
+    image=str(row.get('artifact_image_id') or detail.get('artifactImageId') or '')
+    label='Snapshot SHA-256' if snapshot else 'Imagem SHA-256'
+    digest=snapshot or image
+    if re.fullmatch(r'(?:sha256:)?[0-9a-fA-F]{64}',digest):
+        digest='sha256:'+digest.removeprefix('sha256:').lower()
+    else:digest=''
+    return label,digest,str(detail.get('composeSnapshotId') or '')
+
+
+def _artifact_html(row):
+    label,digest,snapshot=_artifact_identity(row)
+    if not digest:return '<span class="cm-muted">Digest não registrado</span>'
+    snapshot_html='<small>'+h(snapshot)+'</small>' if snapshot else ''
+    return ('<details class="publication-artifact"><summary>'+h(label)+'</summary>'
+            '<code>'+h(digest)+'</code>'+snapshot_html+'</details>')
+
+
+def _publication_identity(row):
+    label,digest,snapshot=_artifact_identity(row)
+    version=str(row.get('version') or '')
+    commit=str(row.get('commit_sha') or '')
+    artifact='<code>'+h(digest)+'</code>' if digest else '<span>Digest não registrado</span>'
+    snapshot_html='<div><dt>Snapshot</dt><dd><code>'+h(snapshot)+'</code></dd></div>' if snapshot else ''
+    return ('<dl class="publication-identity"><div><dt>Versão</dt><dd>'+h(version)+'</dd></div>'
+            '<div><dt>Commit</dt><dd><code>'+h(commit or 'Não registrado')+'</code></dd></div>'
+            '<div><dt>'+h(label)+'</dt><dd>'+artifact+'</dd></div>'+snapshot_html+'</dl>')
+
+
 def _runtime_from_job(slug):
     def load():
         paths=sorted(glob.glob('/srv/cloudif/jobs/project-provision-*-'+slug+'.json'),key=lambda x:os.path.getmtime(x),reverse=True)
@@ -62,7 +97,7 @@ def _komodo_web_status(slug,stack_id=''):
             if '=' in raw and not raw.lstrip().startswith('#'):
                 k,v=raw.rstrip().split('=',1);env[k]=v.strip().strip('"').strip("'")
     except Exception:return {}
-    base=(env.get('KOMODO_AGENT_URL') or 'http://10.62.91.2:18098').rstrip('/');token=env.get('KOMODO_AGENT_TOKEN') or ''
+    base=(env.get('KOMODO_AGENT_URL') or 'http://10.62.91.26:18098').rstrip('/');token=env.get('KOMODO_AGENT_TOKEN') or ''
     if not token:return {}
     payload=json.dumps({'project':slug,'stack_id':stack_id,'service':'web','terminal':'cloudif-'+slug,'shell':'sh'}).encode()
     req=urllib.request.Request(base+'/komodo/project/audit',data=payload,method='POST',headers={'Content-Type':'application/json','X-CloudIF-Token':token,'Authorization':'Bearer '+token})
@@ -90,18 +125,6 @@ def _project_context(slug, framework_hint=''):
             stack_id=str((integration['komodo_stack_id'] if integration and 'komodo_stack_id' in integration.keys() else '') or (integration['stack_id'] if integration and 'stack_id' in integration.keys() else '') or '')
         except Exception: stack_id=''
         runtime=_runtime_from_job(slug); context['runtime']=runtime
-        try:
-            candidate=con.execute('select diff_json,runtime_diff_json from publication_candidates where project_slug=? order by candidate_number desc limit 1',(slug,)).fetchone()
-            if candidate:
-                diff=json.loads(candidate['diff_json'] or '{}');rmeta=json.loads(candidate['runtime_diff_json'] or '{}')
-                if rmeta.get('runtimeKind')=='multiservice':
-                    services=[str(x.get('service') or '') for x in (diff.get('applications') or []) if isinstance(x,dict) and x.get('service')]
-                    context['runtime']={'versions':'Multissserviço · '+(' + '.join(services) if services else 'serviços isolados'),'framework':'Aplicação multissserviço'}
-                    deps=[x for x in (rmeta.get('dependencies') or []) if isinstance(x,dict)]
-                    mongo=next((x for x in deps if x.get('kind')=='mongodb'),None)
-                    if mongo: context['database']='MongoDB · '+str(mongo.get('database') or mongo.get('name') or 'vinculado');context['database_linkable']=False
-                    context['security']='HTTPS ativo · Health validado'
-        except Exception: pass
         audit=_komodo_web_status(slug,stack_id)
         if audit:
             healthy=bool(audit.get('healthy')); state=str(audit.get('state') or ('running' if healthy else 'atenção'))
@@ -124,16 +147,6 @@ def _project_context(slug, framework_hint=''):
                 if source in {'site','dist','build','public','root'} and not context.get('runtime'):context['framework']='Site estático'
                 elif komodo.get('generated_placeholder'):context['framework']='Não identificado'
             context['security']='HTTPS ativo' + (' · Health validado' if komodo.get('healthy') else '')
-        try:
-            cand_rows=[dict(x) for x in con.execute('select stage_code,candidate_number,runtime_diff_json from publication_candidates where project_slug=?',(slug,)).fetchall()]
-            by_number={int(x['candidate_number']):x for x in cand_rows}
-            rel_rows=[]
-            for x in con.execute('select stage_code,candidate_number from production_releases where project_slug=?',(slug,)).fetchall():
-                cand=by_number.get(int(x['candidate_number'] or 0))
-                rel_rows.append({'stage_code':x['stage_code'],'runtime_diff_json':(cand or {}).get('runtime_diff_json')})
-            context['stage_databases']=_db_panel.stage_databases(cand_rows,rel_rows)
-        except Exception:
-            context['stage_databases']={}
         con.close()
     except Exception:
         pass
@@ -146,7 +159,7 @@ def _project_information(context):
     repo=context.get('repo_url') or ''
     database=context.get('database') or ''
     repo_value=(f'<a href="{h(repo)}" target="_blank" rel="noopener">Abrir repositório</a>' if repo else '<span>Nenhum repositório vinculado</span>')
-    if database and database!='Nenhum banco vinculado' and context.get('database_linkable',True):
+    if database and database!='Nenhum banco vinculado':
         studio=f'https://{database}.cloudiff.duckdns.org/project/default'
         database_value=f'<a class="publication-database-link" href="{h(studio)}" target="_blank" rel="noopener" title="Abrir Studio do banco">{h(database)}</a>'
     else:
@@ -155,10 +168,9 @@ def _project_information(context):
         '<div class="publication-information">'
         f'<div class="publication-info-card"><span>Versões</span><strong>{h((context.get("runtime") or {}).get("versions") or "Não identificadas")}</strong><small>Runtime provisionado</small></div>'
         f'<div class="publication-info-card"><span>Banco vinculado</span>{database_value}<small>Tenant da aplicação</small></div>'
-        + _db_panel.render(context.get('stage_databases') or {})
-        + f'<div class="publication-info-card"><span>Segurança</span><strong>{h(context.get("security"))}</strong><small>HTTPS e healthcheck</small></div>'
-        + f'<div class="publication-info-card"><span>Repositório Forge</span>{repo_value}<small>Código-fonte do projeto</small></div>'
-        + '</div>'
+        f'<div class="publication-info-card"><span>Segurança</span><strong>{h(context.get("security"))}</strong><small>HTTPS e healthcheck</small></div>'
+        f'<div class="publication-info-card"><span>Repositório Forge</span>{repo_value}<small>Código-fonte do projeto</small></div>'
+        '</div>'
     )
 
 
@@ -195,11 +207,11 @@ def publication_panel(slug, framework_hint=''):
     if job and job.get('status') in ('queued','running'):
         labels={'queued':'Na fila','running':'Em andamento','failed':'Atenção'};progress={'queued':1,'preparing':2,'snapshot':2,'deploying':3,'https':4,'production':4,'completed':5}.get(job.get('step'),1)
         job_html=(f'<div class="publication-job is-{h(job.get("status"))}" data-publication-job="{int(job.get("id") or 0)}"><div class="publication-job-copy"><div><strong>{h(labels.get(job.get("status"),job.get("status") or ""))}</strong><span>{h(job.get("message") or "")}</span></div></div><progress max="5" value="{progress}"></progress></div>')
-    active=next((x for x in rows if int(x.get('is_active') or 0)==1),rows[0] if rows else None)
     if alias:
-        alias_host=alias+'.cloudiff.duckdns.org';alias_state=('Ativo na Produção' if active else 'Reservado · aguardando primeira publicação P');alias_html=('<div class="publication-alias is-saved"><div class="publication-alias-view"><div><span>Endereço amigável · '+h(alias_state)+'</span><a href="https://'+h(alias_host)+'/" target="_blank" rel="noopener">'+h(alias_host)+'</a></div><button class="btn light" type="button" data-alias-edit>Editar endereço</button></div><form class="publication-alias-form" hidden method="post" action="/cloudiff/portal/action/publication"><input type="hidden" name="slug" value="'+h(slug)+'"><label><span>Novo endereço</span><div><input name="alias" value="'+h(alias)+'" pattern="[a-z0-9][a-z0-9-]{0,62}"><span>.cloudiff.duckdns.org</span></div></label><div class="publication-alias-actions"><button class="btn" name="op" value="set_alias">Salvar</button><button class="btn light" type="button" data-alias-cancel>Cancelar</button></div></form></div>')
+        alias_host=alias+'.cloudiff.duckdns.org';alias_html=('<div class="publication-alias is-saved"><div class="publication-alias-view"><div><span>Endereço amigável</span><a href="https://'+h(alias_host)+'/" target="_blank" rel="noopener">'+h(alias_host)+'</a></div><button class="btn light" type="button" data-alias-edit>Editar endereço</button></div><form class="publication-alias-form" hidden method="post" action="/cloudiff/portal/action/publication"><input type="hidden" name="slug" value="'+h(slug)+'"><label><span>Novo endereço</span><div><input name="alias" value="'+h(alias)+'" pattern="[a-z0-9][a-z0-9-]{0,62}"><span>.cloudiff.duckdns.org</span></div></label><div class="publication-alias-actions"><button class="btn" name="op" value="set_alias">Salvar</button><button class="btn light" type="button" data-alias-cancel>Cancelar</button></div></form></div>')
     else:
         alias_html=('<div class="publication-alias"><div><strong>Endereço amigável de Produção</strong><p>Opcional. O alias sempre acompanha a publicação P ativa.</p></div><form method="post" action="/cloudiff/portal/action/publication"><input type="hidden" name="slug" value="'+h(slug)+'"><label><span>Nome</span><div><input name="alias" placeholder="ex.: meu-site" pattern="[a-z0-9][a-z0-9-]{0,62}"><span>.cloudiff.duckdns.org</span></div></label><button class="btn light" name="op" value="set_alias">Salvar endereço</button></form></div>')
+    active=next((x for x in rows if int(x.get('is_active') or 0)==1),rows[0] if rows else None)
     if active:
         stable=active.get('stable_hostname') or f"{int(active.get('public_number') or 0)}.cloudiff.duckdns.org";active_host=(alias+'.cloudiff.duckdns.org') if alias else stable
         active_number=int(active.get('number') or active.get('deploy_number') or 0);active_kind=str(active.get('kind') or 'D')
@@ -215,12 +227,12 @@ def publication_panel(slug, framework_hint=''):
                 number=int(r.get('number') or 0);label=(f'D{number}' if legacy else f'P{number}');active_row=int(r.get('is_active') or 0)==1;url='https://'+str(r.get('version_hostname') or '')+'/' if r.get('version_hostname') else ''
                 open_cell=(f'<a href="{h(url)}" target="_blank" rel="noopener">Abrir</a>' if active_row and url else '<span class="cm-muted">Consultando…</span>')
                 state_cell=('Ativa · Online' if active_row else 'Consultando runtime…')
-                trs.append(f'<tr data-publication-runtime-row data-publication-number="{number}" data-publication-url="{h(url)}"><td>{h(label)}</td><td><code>{h((r.get("commit_sha") or "")[:12])}</code></td><td data-publication-runtime-open>{open_cell}</td><td data-publication-runtime-state>{h(state_cell)}</td></tr>')
-            return '<div style="overflow:auto"><table><tr><th>Publicação</th><th>Commit</th><th>Endereço</th><th>Estado</th></tr>'+''.join(trs)+'</table></div>'
+                trs.append(f'<tr data-publication-runtime-row data-publication-number="{number}" data-publication-url="{h(url)}"><td>{h(label)}</td><td><code class="publication-commit">{h(r.get("commit_sha") or "")}</code></td><td>{_artifact_html(r)}</td><td data-publication-runtime-open>{open_cell}</td><td data-publication-runtime-state>{h(state_cell)}</td></tr>')
+            return '<div style="overflow:auto"><table><tr><th>Publicação</th><th>Commit</th><th>Artefato</th><th>Endereço</th><th>Estado</th></tr>'+''.join(trs)+'</table></div>'
         canonical_html=table(p_rows) if p_rows else '<p class="small">Nenhuma publicação P concluída ainda.</p>'
         legacy_html=('<details class="publication-legacy-history"><summary>Histórico legado</summary>'+table(d_rows,True)+'</details>') if d_rows else ''
         history='<details class="publication-technical-history"><summary>Alternar entre Publicações</summary>'+canonical_html+legacy_html+'</details>'
-    return '<div class="cm-resource publication-manager-resource">'+configuration+job_html+production+alias_html+history+information+'</div>'
+    return '<div class="cm-resource publication-manager-resource">'+configuration+job_html+production+(_publication_identity(active) if active else '')+alias_html+history+information+'</div>'
 
 def admin_publications():
     try:

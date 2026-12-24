@@ -10,6 +10,13 @@ import sqlite3
 from time import gmtime, strftime
 from typing import Any
 
+try:
+    from cloudif_roles import role_rank
+except ModuleNotFoundError:  # carregamento por caminho absoluto, sem /srv/cloudif/lib no sys.path
+    import os, sys
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    from cloudif_roles import role_rank
+
 ADMIN_GROUPS={'cloudif-tenants-admin'}
 PROFESSOR_GROUPS={'cloudif-professor','cloudif-professores'}
 
@@ -192,7 +199,8 @@ def replace_homologators(con:sqlite3.Connection,slug:str,user:dict[str,Any],user
 
 
 def project_slug_write_allowed(con:sqlite3.Connection,slug:str,user:dict[str,Any]|None)->bool:
-    """T-010: writing an EXISTING project slug requires admin/professor, ownership or ACL.
+    """T-010: writing an EXISTING project slug requires admin/professor, ownership or
+    ACL with write rank (>=60). Merely having a row is not enough.
 
     Prevents create-with-conflict from modifying another tenant's project or
     granting the requester an improper ACL entry. New slugs are not evaluated here.
@@ -206,8 +214,13 @@ def project_slug_write_allowed(con:sqlite3.Connection,slug:str,user:dict[str,Any
     for k in ('owner','created_by'):
         if (not keys or k in keys) and row[k] and str(row[k]).strip().lower()==username:return True
     groups=_groups(user)
-    for acl in con.execute('select subject_type,subject from project_acl where slug=?',(slug,)):
+    try:
+        acl_rows=con.execute('select subject_type,subject,role from project_acl where slug=?',(slug,)).fetchall()
+    except sqlite3.OperationalError:
+        acl_rows=[(stype,subject,'viewer') for stype,subject in con.execute('select subject_type,subject from project_acl where slug=?',(slug,)).fetchall()]
+    for acl in acl_rows:
         st=str(acl[0] or '').lower();sub=str(acl[1] or '').strip().lower()
+        if role_rank(acl[2])<60:continue
         if st=='user' and sub==username:return True
         if st=='group' and sub in groups:return True
     return False

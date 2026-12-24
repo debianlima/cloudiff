@@ -159,6 +159,16 @@
         "$ref": "#/$defs/environmentOverlay"
       },
       "maxProperties": 4
+    },
+    "dependencies": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/managedDependency"
+      },
+      "maxItems": 8
+    },
+    "preview": {
+      "$ref": "#/$defs/preview"
     }
   },
   "allOf": [
@@ -881,6 +891,125 @@
               }
             }
           ]
+        }
+      }
+    },
+    "managedDependency": {
+      "type": "object",
+      "required": [
+        "kind",
+        "name",
+        "service",
+        "database",
+        "username",
+        "variableMap"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "mongodb"
+        },
+        "name": {
+          "$ref": "#/$defs/serviceName"
+        },
+        "service": {
+          "$ref": "#/$defs/serviceName"
+        },
+        "database": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,62}$"
+        },
+        "username": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,62}$"
+        },
+        "environments": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "homologation",
+              "production"
+            ]
+          },
+          "minItems": 1,
+          "maxItems": 2,
+          "uniqueItems": true
+        },
+        "variableMap": {
+          "type": "object",
+          "required": [
+            "host",
+            "port",
+            "database",
+            "username",
+            "password"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "host": {
+              "type": "string",
+              "pattern": "^[A-Z_][A-Z0-9_]{0,127}$"
+            },
+            "port": {
+              "type": "string",
+              "pattern": "^[A-Z_][A-Z0-9_]{0,127}$"
+            },
+            "database": {
+              "type": "string",
+              "pattern": "^[A-Z_][A-Z0-9_]{0,127}$"
+            },
+            "username": {
+              "type": "string",
+              "pattern": "^[A-Z_][A-Z0-9_]{0,127}$"
+            },
+            "password": {
+              "type": "string",
+              "pattern": "^[A-Z_][A-Z0-9_]{0,127}$"
+            }
+          }
+        }
+      }
+    },
+    "preview": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "env": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string",
+            "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,127}$"
+          },
+          "additionalProperties": {
+            "type": "string",
+            "maxLength": 2048
+          },
+          "maxProperties": 64
+        },
+        "buildArgs": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 256
+          },
+          "maxItems": 64
+        },
+        "labels": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 32
+          },
+          "maxItems": 8
+        },
+        "watchPaths": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 256
+          },
+          "maxItems": 64
         }
       }
     }
