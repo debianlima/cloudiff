@@ -16,11 +16,12 @@ class ProjectSlugWriteAclTests(unittest.TestCase):
         self.con.row_factory=sqlite3.Row
         self.con.executescript('''
         create table projects(slug text primary key,owner text,created_by text);
-        create table project_acl(id integer primary key autoincrement,slug text,subject_type text,subject text);
+        create table project_acl(id integer primary key autoincrement,slug text,subject_type text,subject text,role text);
         insert into projects values('demo','alice','alice');
         insert into projects values('legado',null,'carol');
-        insert into project_acl(slug,subject_type,subject) values('demo','user','bob');
-        insert into project_acl(slug,subject_type,subject) values('demo','group','CloudIF-Grupo-X');
+        insert into project_acl(slug,subject_type,subject,role) values('demo','user','bob','maintainer');
+        insert into project_acl(slug,subject_type,subject,role) values('demo','group','CloudIF-Grupo-X','maintainer');
+        insert into project_acl(slug,subject_type,subject,role) values('demo','user','viewer','viewer');
         ''')
         import cloudif_publication_permissions as permissions
         self.p=permissions
@@ -41,6 +42,9 @@ class ProjectSlugWriteAclTests(unittest.TestCase):
     def test_acl_user_and_group_allowed(self):
         self.assertTrue(self.p.project_slug_write_allowed(self.con,'demo',self.user('bob')))
         self.assertTrue(self.p.project_slug_write_allowed(self.con,'demo',self.user('dave',['cloudif-grupo-x'])))
+
+    def test_viewer_acl_is_denied_write(self):
+        self.assertFalse(self.p.project_slug_write_allowed(self.con,'demo',self.user('viewer')))
 
     def test_outsider_and_anonymous_denied(self):
         self.assertFalse(self.p.project_slug_write_allowed(self.con,'demo',self.user('mallory')))

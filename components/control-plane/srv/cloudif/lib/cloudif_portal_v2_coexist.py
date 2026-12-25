@@ -1002,8 +1002,8 @@ def _install() -> None:
                             return send(self, status, "text/html; charset=utf-8", adapted, captured_headers)
                         except Exception as exc:
                             print(f'cloudif_portal_v2_transform_failed path={path} type={type(exc).__name__}',flush=True)
-                            # fail-open: preservar o corpo legado já renderizado em vez de derrubar a pagina com 503
-                            return send(self, status, content_type, body, captured_headers)
+                            recovery=recovery_page('Não foi possível montar esta tela','O Portal preservou sua sessão, mas interrompeu a renderização antiga para evitar uma interface inconsistente.',self.path)
+                            return send(self,503,'text/html; charset=utf-8',recovery)
                     return send(self, status, content_type, body, captured_headers)
             except sqlite3.Error:
                 body = (

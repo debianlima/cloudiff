@@ -11,8 +11,9 @@ class PublicationArchiveReadModelTests(unittest.TestCase):
         self.assertIn("'historyRemoved':True",PUB)
         self.assertIn("'canRehydrate':False",PUB)
     def test_release_flow_lists_only_operational_published_releases(self):
-        self.assertIn("production_releases where project_slug=? and status='published'",PUB)
-        self.assertIn("r.status='published'",UI)
+        # #102: release flow lista publicadas e arquivadas (arquivadas para historico/reidratacao).
+        self.assertIn("production_releases where project_slug=? and status in ('published','archived')",PUB)
+        self.assertIn("r.status in ('published','archived')",UI)
     def test_delete_action_reloads_dynamic_model(self):
         self.assertIn("await post(operation, payload);",JS)
         self.assertIn("await load();",JS)

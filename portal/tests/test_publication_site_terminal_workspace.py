@@ -22,7 +22,7 @@ class PublicationSiteTerminalWorkspaceTests(unittest.TestCase):
         self.assertIn('data-publication-tool="terminal"',BASE)
 
     def test_environment_workspace_has_site_and_terminal_tools(self):
-        self.assertIn("const publicationTools=['overview','release','site','php','node','terminal','variables']",BASE)
+        self.assertIn("const publicationTools=['overview','release','site','previews','php','node','terminal','variables','integrations']",BASE)
         self.assertIn('data-publication-tool="release"',BASE)
         self.assertIn('function publicationSiteRender()',BASE)
         self.assertIn('function publicationVersionedPreviewUrl',BASE)

@@ -171,8 +171,8 @@ class ReleaseFlowWizardUITests(unittest.TestCase):
         self.assertNotIn('/publication/base/',block)
 
     def test_publications_page_auto_opens_release_deep_link_in_environment_workspace(self):
-        self.assertIn("['variables','release'].includes(publicationDeepLinkOpen)",BASE)
-        self.assertIn("publicationDeepLinkOpen==='release'?'release':'variables'",BASE)
+        self.assertIn("['variables','release','integrations'].includes(publicationDeepLinkOpen)",BASE)
+        self.assertIn("publicationDeepLinkOpen==='release'?'release':(publicationDeepLinkOpen==='integrations'?'integrations':'variables')",BASE)
         self.assertIn('publicationEnvironmentOpen(button,tool)',BASE)
         release=RELEASE_JS_PATH.read_text()
         self.assertIn('window.CloudIFReleaseFlow = { mount: mountEmbedded }',release)
@@ -180,14 +180,22 @@ class ReleaseFlowWizardUITests(unittest.TestCase):
 
     def test_publications_page_auto_opens_variables_deep_link(self):
         self.assertIn("const publicationDeepLink=new URLSearchParams(location.search)",BASE)
-        self.assertIn("['variables','release'].includes(publicationDeepLinkOpen)",BASE)
-        self.assertIn("publicationDeepLinkOpen==='release'?'release':'variables'",BASE)
+        self.assertIn("['variables','release','integrations'].includes(publicationDeepLinkOpen)",BASE)
+        self.assertIn("publicationDeepLinkOpen==='release'?'release':(publicationDeepLinkOpen==='integrations'?'integrations':'variables')",BASE)
         self.assertIn("x.dataset.projectSlug===publicationDeepLinkProject",BASE)
         self.assertIn("publicationEnvironmentOpen(button,tool)",BASE)
 
     def test_release_flow_api_is_csrf_protected(self):
         self.assertIn('/release-flow(?:/(approval/status))?',COEXIST)
-        self.assertIn('/release-flow/(preview/ensure|preview/recreate|preview/terminal|stage/terminal|homologation/enqueue',COEXIST)
+        for marker in (
+            '/release-flow/(preview/ensure|preview/recreate|preview/branches',
+            'preview/terminal|stage/terminal|homologation/enqueue',
+            'homologation/approve|homologation/reject|homologation/homologate-and-publish',
+            'homologators|permissions|production/approval/request|production/enqueue|production/publish',
+            'production/history/prepare|production/history/stop|production/history/delete|rollback',
+            'google-oauth/status|google-oauth/save|google-oauth/test|google-oauth/card|preview/sync',
+        ):
+            self.assertIn(marker,COEXIST)
         self.assertIn("getattr(owner,'_prod_csrf_equal')",COEXIST)
         self.assertIn("'production/approval/request'",COEXIST)
         self.assertIn("'production/enqueue'",COEXIST)

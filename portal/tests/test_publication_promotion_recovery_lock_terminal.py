@@ -56,8 +56,9 @@ class PublicationPromotionRecoveryTests(unittest.TestCase):
         self.assertIn('DEFERRED: lifecycle de publicação ativo',REFRESH)
         self.assertIn('/run/cloudif/portal-publication-lifecycle.lock',WORKER)
         self.assertIn('fcntl.LOCK_EX',WORKER)
-        self.assertIn('job=claim_next_job()',WORKER)
-        self.assertIn('if job:run_job(job)',WORKER)
+        self.assertIn('job = claim_next_job()',WORKER)
+        self.assertIn('if job:',WORKER)
+        self.assertIn('run_job(job)',WORKER)
 
     def test_node_refresh_does_not_hold_db_during_network_fetch(self):
         start=REFRESH.index('def refresh_nodes():')
