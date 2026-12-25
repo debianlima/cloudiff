@@ -125,6 +125,18 @@ def _project_context(slug, framework_hint=''):
             stack_id=str((integration['komodo_stack_id'] if integration and 'komodo_stack_id' in integration.keys() else '') or (integration['stack_id'] if integration and 'stack_id' in integration.keys() else '') or '')
         except Exception: stack_id=''
         runtime=_runtime_from_job(slug); context['runtime']=runtime
+        try:
+            candidate=con.execute('select diff_json,runtime_diff_json from publication_candidates where project_slug=? order by candidate_number desc limit 1',(slug,)).fetchone()
+            if candidate:
+                diff=json.loads(candidate['diff_json'] or '{}');rmeta=json.loads(candidate['runtime_diff_json'] or '{}')
+                if rmeta.get('runtimeKind')=='multiservice':
+                    services=[str(x.get('service') or '') for x in (diff.get('applications') or []) if isinstance(x,dict) and x.get('service')]
+                    context['runtime']={'versions':'Multissserviço · '+(' + '.join(services) if services else 'serviços isolados'),'framework':'Aplicação multissserviço'}
+                    deps=[x for x in (rmeta.get('dependencies') or []) if isinstance(x,dict)]
+                    mongo=next((x for x in deps if x.get('kind')=='mongodb'),None)
+                    if mongo: context['database']='MongoDB · '+str(mongo.get('database') or mongo.get('name') or 'vinculado');context['database_linkable']=False
+                    context['security']='HTTPS ativo · Health validado'
+        except Exception: pass
         audit=_komodo_web_status(slug,stack_id)
         if audit:
             healthy=bool(audit.get('healthy')); state=str(audit.get('state') or ('running' if healthy else 'atenção'))

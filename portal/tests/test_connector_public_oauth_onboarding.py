@@ -29,9 +29,9 @@ class ConnectorPublicOAuthOnboardingTest(unittest.TestCase):
 
     def test_control_registry_includes_project_and_tenant_acl(self):
         source = Path('components/control-plane/usr/local/sbin/cloudif-control-plane-sync.py').read_text()
-        self.assertIn('select slug,subject_type,subject from project_acl', source)
-        self.assertIn('project_acl.setdefault', source)
-        self.assertIn('list(project_acl.get(slug,[]))+list(tenant_acl.get', source)
+        self.assertIn('select slug,subject_type,subject,role from project_acl', source)
+        self.assertIn("project_acl.setdefault(r['slug'], []).append({'type': r['subject_type'], 'subject': r['subject'], 'role': role})", source)
+        self.assertIn("for a in list(project_acl.get(slug, [])) + list(tenant_acl.get(", source)
 
     def test_connector_guide_mirrors_are_identical(self):
         current = Path('components/control-plane/current-apps/portal-current/cloudif_ai_agents_guide.py').read_bytes()
