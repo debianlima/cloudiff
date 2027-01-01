@@ -1,0 +1,19 @@
+[Unit]
+Description=CloudIF internal access telemetry API (Go)
+After=network.target cloudif-access-collector-go.service
+
+[Service]
+Type=simple
+User=cloudif-telemetry
+Group=cloudif-telemetry
+EnvironmentFile=/etc/cloudif/access-telemetry.env
+ExecStart=/srv/cloudif/app-pointers/access-telemetry-go-current/bin/cloudif-access-telemetry api
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+ProtectSystem=strict
+PrivateTmp=true
+ReadOnlyPaths=/var/lib/cloudif/access-telemetry /srv/cloudif/app-releases/access-telemetry-go /srv/cloudif/app-pointers
+
+[Install]
+WantedBy=multi-user.target

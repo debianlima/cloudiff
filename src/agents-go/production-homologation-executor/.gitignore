@@ -1,0 +1,7 @@
+/production-homologation-executor
+/production-homologation-executor.exe
+*.test
+*.out
+state.json
+.lab/
+soak-*/

@@ -1,0 +1,75 @@
+# CloudIFF production canary executor (Go).
+#
+# Install as /etc/systemd/system/cloudif-production-canary-executor.service.
+# Replaces the Python unit of the same name; keep that release for rollback.
+#
+# Boot dependency note (forja-code.md §9.1): the Python unit used
+# Requires=docker.service. After the 2026-12-13 reboot systemd tried the unit at
+# 22:13:43, docker.service only became active at 22:15:24, and the job failed
+# with result 'dependency' — never retried. This unit uses After=/Wants= and
+# lets /readyz report the daemon instead.
+
+[Unit]
+Description=CloudIFF production canary executor (Go)
+Documentation=file:/srv/cloudif/app-pointers/production-canary-executor-current/CONTRACT.md
+After=network-online.target docker.service
+Wants=network-online.target docker.service
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=cloudiff-canary
+Group=cloudiff-canary
+SupplementaryGroups=docker
+WorkingDirectory=/
+EnvironmentFile=/etc/cloudif/production-canary.env
+Environment=CLOUDIF_PRODUCTION_CANARY_STATE=/var/lib/cloudif/production-canary/state.json
+# Repair the one non-transactional side effect before serving: a SIGKILL between
+# the alias connect and the ledger commit can leave a labeled container holding
+# cloudif-prod-canary with no ledger row, and Docker would answer from two
+# releases once another deploy lands. The leading '-' keeps a Docker-not-ready
+# boot from failing the unit (the same failure mode as forja-code.md §9.1); the
+# reconciler refuses to act on an empty/missing ledger, so it is safe on the
+# first cutover boot, before the export exists.
+ExecStartPre=-/srv/cloudif/app-pointers/production-canary-executor-current/bin/cloudiff-production-canary -reconcile -apply -min-age 0s
+ExecStart=/srv/cloudif/app-pointers/production-canary-executor-current/bin/cloudiff-production-canary
+Restart=on-failure
+RestartSec=2s
+TimeoutStopSec=45s
+
+# Confinement (the Python unit only had NoNewPrivileges/ProtectHome/ProtectSystem).
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+CapabilityBoundingSet=
+AmbientCapabilities=
+UMask=0077
+ReadWritePaths=/var/lib/cloudif/production-canary
+MemoryMax=64M
+TasksMax=64
+
+# Preserved from the Python unit: only localhost, forja and the Work subnet may
+# reach the port.
+IPAddressDeny=any
+IPAddressAllow=localhost
+IPAddressAllow=10.62.91.2/32
+IPAddressAllow=172.31.125.0/24
+
+[Install]
+WantedBy=multi-user.target

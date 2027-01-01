@@ -1,0 +1,63 @@
+[Unit]
+Description=CloudIFF komodo-agent (Go implementation, contract komodo-agent/1)
+After=network-online.target
+Wants=network-online.target
+# Deliberately no Requires=docker.service: the 2026-12-13 boot failure happened
+# because systemd gave up when docker started 1m41s after the executors. This
+# agent starts, fails /readyz until Docker is usable, and recovers by itself.
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=cloudiff-komodo
+Group=cloudiff-komodo
+# Read-only Docker API access. Drop this if the read-only Docker fallback is
+# disabled and /readyz does not need it.
+SupplementaryGroups=docker
+
+EnvironmentFile=/etc/cloudif/komodo-agent-go.env
+Environment=KOMODO_AGENT_ENV_FILE=/etc/cloudif/komodo-agent-go.env
+ExecStartPre=/usr/local/bin/komodo-agent -check-config
+ExecStart=/usr/local/bin/komodo-agent
+Restart=on-failure
+RestartSec=2s
+TimeoutStopSec=35s
+
+# Hardening (the legacy unit ran as root with no confinement).
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+CapabilityBoundingSet=
+AmbientCapabilities=
+
+# Budget: legacy measured 61.8 MB RSS; the Go target is lower, with a hard cap.
+MemoryMax=256M
+MemoryHigh=192M
+TasksMax=64
+LimitNOFILE=4096
+
+StateDirectory=cloudiff/komodo-agent
+StateDirectoryMode=0750
+ReadWritePaths=/var/lib/cloudiff/komodo-agent
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

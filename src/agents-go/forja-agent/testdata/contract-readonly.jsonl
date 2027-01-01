@@ -1,0 +1,14 @@
+# Read-only contract transcript for the forja-agent.
+# Paths and keys come from CONTRACT.md §3 and §12. No bodies, no token.
+{"name":"health","method":"GET","path":"/health","want_status":[200],"want_keys":["ok","service","time"],"want_types":{"ok":"boolean","service":"string","time":"string"},"forbid_keys":["projects"]}
+{"name":"head-health","method":"HEAD","path":"/health","want_status":[200],"want_keys":[],"forbid_keys":["token"]}
+{"name":"healthz","method":"GET","path":"/healthz","want_status":[200],"want_keys":["ok","service","version","uptime_seconds"],"want_types":{"ok":"boolean","service":"string","version":"string","uptime_seconds":"number"}}
+{"name":"readyz","method":"GET","path":"/readyz","want_status":[200],"want_keys":["ok","checks"],"want_types":{"ok":"boolean","checks":"object"}}
+{"name":"projects-unauth","method":"GET","path":"/projects","want_status":[403],"want_keys":["ok","error"],"want_types":{"ok":"boolean","error":"string"}}
+{"name":"projects","method":"GET","path":"/projects","auth":true,"want_status":[200],"want_keys":["ok","projects"],"want_types":{"ok":"boolean","projects":"array"}}
+{"name":"status","method":"GET","path":"/status","auth":true,"want_status":[200],"want_keys":["ok","forgejo","komodo"],"want_types":{"ok":"boolean","forgejo":"object","komodo":"object"}}
+{"name":"project-status","method":"GET","path":"/project/status?slug=replay-probe","auth":true,"want_status":[200,404],"want_keys":["ok","project"]}
+{"name":"file-history","method":"GET","path":"/project/file/history?project_slug=replay-probe","auth":true,"want_status":[200],"want_keys":["ok","project_slug","path","events"],"want_types":{"ok":"boolean","project_slug":"string","path":"string","events":"array"}}
+{"name":"file-history-unauth","method":"GET","path":"/project/file/history?project_slug=replay-probe","want_status":[403],"want_keys":["ok","error"],"want_types":{"ok":"boolean","error":"string"}}
+{"name":"file-debug","method":"GET","path":"/project/file/debug?project_slug=replay-probe&path=site/index.html","auth":true,"want_status":[200],"want_keys":["ok","project_slug","path","branch","owner","repo","functions"],"want_types":{"ok":"boolean","project_slug":"string","path":"string","branch":"string","owner":"string","repo":"string","functions":"object"}}
+{"name":"not-found","method":"GET","path":"/project/route-that-does-not-exist","auth":true,"want_status":[404],"want_keys":["ok","error"],"want_types":{"ok":"boolean","error":"string"}}

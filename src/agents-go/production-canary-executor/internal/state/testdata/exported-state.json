@@ -1,0 +1,29 @@
+{
+  "schema": "cloudiff.production-canary.state/v1",
+  "next_release_id": 3,
+  "current_release_id": 2,
+  "releases": [
+    {
+      "id": 1,
+      "execution_id": "can_0123456789abcdef01234567",
+      "image_id": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+      "container_name": "cloudif-prod-canary-ef01234567",
+      "status": "standby",
+      "created_at": 1700000100,
+      "previous_release_id": null,
+      "body_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "result_json": "{\"ok\":true,\"status\":\"active\",\"project_slug\":\"atalhos-cloudif-iff1860746\",\"artifact_image_id\":\"sha256:1111111111111111111111111111111111111111111111111111111111111111\",\"container_name\":\"cloudif-prod-canary-ef01234567\",\"previous_release_id\":null,\"pre_switch_smoke\":{\"status\":200,\"sha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"size\":10},\"post_switch_smoke\":{\"status\":200,\"sha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"size\":10},\"body_sha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"atomic_switch\":true,\"network_internal\":true,\"published_ports\":[],\"public_traffic\":false,\"secrets_exposed\":false}"
+    },
+    {
+      "id": 2,
+      "execution_id": "can_fedcba987654321001234567",
+      "image_id": "sha256:2222222222222222222222222222222222222222222222222222222222222222",
+      "container_name": "cloudif-prod-canary-ef01234567",
+      "status": "active",
+      "created_at": 1700000200,
+      "previous_release_id": 1,
+      "body_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "result_json": "{\"ok\":true,\"status\":\"active\",\"body_sha256\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"}"
+    }
+  ]
+}
