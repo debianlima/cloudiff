@@ -73,8 +73,18 @@ class ProjectSecretWebAPITests(unittest.TestCase):
         transitions=[];self.module._approval_transition=lambda aid,op,payload:(transitions.append((op,payload)) or (200,{'status':'reserved' if op=='reserve' else 'consumed'}))
         captured={}
         self.module._config=lambda method,slug,suffix='',payload=None,query=None,timeout=45:(captured.update({'suffix':suffix,'payload':payload}) or (200,{'ok':True,'secretReference':plan['secretReference'],'secretValueIncluded':False,'ciphertextIncluded':False}))
-        result=self.module.execute('demo','a'*64,approval_id,{},'alice',[])
+        from unittest import mock
+        import types
+        runtime_calls={}
+        fake_publications=types.SimpleNamespace(
+            environment_runtime_target=lambda slug,env:(runtime_calls.setdefault('target',(slug,env)) or {'environment':env,'kind':'preview'}),
+            apply_environment_to_runtime=lambda slug,env,actor:(runtime_calls.setdefault('apply',(slug,env,actor)) or {'ok':True}))
+        fake_reconcile=types.SimpleNamespace(enqueue=lambda *a,**k:{'ok':True})
+        with mock.patch.dict(sys.modules,{'cloudif_portal_publications':fake_publications,'cloudif_reconcile_client':fake_reconcile}):
+            result=self.module.execute('demo','a'*64,approval_id,{},'alice',[])
         self.assertEqual([item[0] for item in transitions],['reserve','finalize']);self.assertEqual(captured['suffix'],'/rotate/apply');self.assertEqual(captured['payload']['stageId'],plan['stageId']);self.assertEqual(result['transaction']['executionId'],execution)
+        self.assertEqual(runtime_calls.get('target'),('demo','preview'))
+        self.assertEqual(runtime_calls.get('apply'),('demo','preview','alice'))
 
     def test_exceptional_read_requires_maintainer_or_higher(self):
         plan=self.plan('read');plan['stageId']=None;self.module._plan=lambda slug,digest:plan

@@ -43,11 +43,12 @@ class PublicationHttpsReadinessRetryTests(unittest.TestCase):
         sentinel=object()
         with mock.patch.dict(os.environ,{'CLOUDIF_PUBLICATION_HTTPS_READY_ATTEMPTS':'2','CLOUDIF_PUBLICATION_HTTPS_READY_INTERVAL':'0'}), \
              mock.patch.object(m.ssl,'create_default_context',return_value=sentinel) as context, \
-             mock.patch.object(m.urllib.request,'urlopen',side_effect=[failure,Response()]) as urlopen, \
+             mock.patch.object(m.urllib.request,'urlopen',side_effect=[failure,failure,Response()]) as urlopen, \
              mock.patch.object(m.time,'sleep') as sleep:
             self.assertTrue(m._external_ok('1001-h12-homologation.cloudiff.duckdns.org'))
-        self.assertEqual(urlopen.call_count,2)
-        self.assertEqual(context.call_count,2)
+        # #102: GET / com fallback JSON-RPC por tentativa; um unico contexto TLS estrito por chamada.
+        self.assertEqual(urlopen.call_count,3)
+        self.assertEqual(context.call_count,1)
         self.assertTrue(all(call.kwargs.get('context') is sentinel for call in urlopen.call_args_list))
         sleep.assert_not_called()
 
@@ -55,9 +56,11 @@ class PublicationHttpsReadinessRetryTests(unittest.TestCase):
         m=self.module
         failure=m.urllib.error.URLError(ssl.SSLCertVerificationError(1,'hostname mismatch'))
         with mock.patch.dict(os.environ,{'CLOUDIF_PUBLICATION_HTTPS_READY_ATTEMPTS':'2','CLOUDIF_PUBLICATION_HTTPS_READY_INTERVAL':'0'}), \
-             mock.patch.object(m.urllib.request,'urlopen',side_effect=[failure,failure]), \
-             mock.patch.object(m.ssl,'create_default_context',wraps=ssl.create_default_context):
+             mock.patch.object(m.urllib.request,'urlopen',side_effect=[failure]*4) as urlopen, \
+             mock.patch.object(m.ssl,'create_default_context',wraps=ssl.create_default_context) as context:
             self.assertFalse(m._external_ok('example.invalid'))
+        self.assertEqual(urlopen.call_count,4)
+        self.assertEqual(context.call_count,1)
         source=MODULE.read_text()
         self.assertNotIn('CERT_NONE',source)
         self.assertNotIn('check_hostname=False',source)

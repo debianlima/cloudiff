@@ -27,7 +27,7 @@ class RemoteConnectionsBrokerTests(unittest.TestCase):
         first=self.b.create_lease([row()],'iff1742962','teste-sofa',1800);second=self.b.create_lease([row()],'iff1742962','teste-sofa',1800)
         self.assertFalse(first['existing']);self.assertTrue(first['private_key'].startswith('-----BEGIN OPENSSH '+'PRIVATE KEY-----'));self.assertTrue(first['gateway_user'].startswith('cifremote'))
         self.assertTrue(second['existing']);self.assertEqual(first['lease_id'],second['lease_id']);self.assertIsNone(second['private_key'])
-        pub=first['ssh_public_key'].split();line=self.b.authorize_gateway_key(first['gateway_user'],pub[0],pub[1]);self.assertIsNotNone(line);self.assertIn('permitopen="10.62.91.2:2222"',line);self.assertIn('permitopen="127.0.0.1:54404"',line)
+        pub=first['ssh_public_key'].split();line=self.b.authorize_gateway_key(first['gateway_user'],pub[0],pub[1]);self.assertIsNotNone(line);self.assertIn('permitopen="10.62.91.26:2223"',line);self.assertIn('permitopen="127.0.0.1:54404"',line)
         self.assertNotIn(first['private_key'],str(self.b.inventory([row()],'iff1742962')))
     def test_release_revokes_future_authentication(self):
         lease=self.b.create_lease([row()],'student','teste-sofa',1800);pub=lease['ssh_public_key'].split();self.assertTrue(self.b.authorize_gateway_key(lease['gateway_user'],pub[0],pub[1]))
@@ -60,7 +60,7 @@ class RemoteConnectionsBrokerTests(unittest.TestCase):
         self.assertTrue(mod.verify_internal_request('10.62.91.3','Bearer secret-token-for-test',cfg));self.assertFalse(mod.verify_internal_request('10.62.91.4','Bearer secret-token-for-test',cfg));self.assertFalse(mod.verify_internal_request('10.62.91.3','Bearer wrong',cfg))
     def test_public_payload_contains_commands_but_not_public_service_ports(self):
         lease=self.b.create_lease([row()],'student','teste-sofa',1800);p=mod.public_lease_payload(lease)
-        self.assertEqual(p['gateway_port'],443);self.assertIn('-L 15432:127.0.0.1:54404',p['commands']['linux']);self.assertIn('-L 12222:10.62.91.2:2222',p['commands']['linux']);self.assertTrue(p['one_time_key_delivery']);self.assertNotIn('gateway_port',p['targets'][1]);self.assertNotIn('upstream_port',p['targets'][1])
+        self.assertEqual(p['gateway_port'],443);self.assertIn('-L 15432:127.0.0.1:54404',p['commands']['linux']);self.assertIn('-L 12222:10.62.91.26:2223',p['commands']['linux']);self.assertTrue(p['one_time_key_delivery']);self.assertNotIn('gateway_port',p['targets'][1]);self.assertNotIn('upstream_port',p['targets'][1])
     def test_hospedagem_connector_schema_is_reverse_loopback_only(self):
         lease=self.b.create_lease([row()],'student','teste-sofa',1800)
         targets=__import__('json').loads(lease['targets_json'])

@@ -9,6 +9,7 @@ class PublicationReleaseNoStoreTests(unittest.TestCase):
         self.assertIn("'Cache-Control': 'no-store'",JS)
         self.assertIn("const data = await call(apiBase())",JS)
     def test_asset_version_is_bumped(self):
-        self.assertIn('publication-release.js?v=20261123-release-nostore-v13',BASE)
+        self.assertIn('publication-release.js?v=20261208-standard-branch-v4',BASE)
+        self.assertNotIn('publication-release.js?v=20261123-release-nostore-v13',BASE)
         self.assertNotIn('publication-release.js?v=20261122-runtime-state-v12',BASE)
 if __name__=='__main__':unittest.main()

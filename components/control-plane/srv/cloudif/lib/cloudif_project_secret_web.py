@@ -125,7 +125,7 @@ def execute(slug:str,plan_digest:str,approval_id:str,binding:dict[str,Any],usern
     if not approval:raise LookupError('approval_not_found')
     try:metadata=json.loads(approval.get('metadata_json') or '{}')
     except Exception:raise ValueError('approval_metadata_invalid')
-    requested_by='portal:'+str(username).strip().casefold();reservation_id,execution_id=_transaction_ids(action,approval_id,requested_by,plan_digest)
+    requested_by='portal:'+str(username).strip().casefold();actor=str(username).strip().casefold();reservation_id,execution_id=_transaction_ids(action,approval_id,requested_by,plan_digest)
     valid_status=approval.get('status')=='approved' or (approval.get('status') in {'reserved','consumed'} and approval.get('reservation_id')==reservation_id)
     expected_metadata=_approval_metadata(plan)
     valid=bool(

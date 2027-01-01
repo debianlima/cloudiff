@@ -97,7 +97,8 @@ class MultiserviceRuntimeConfigContractTests(unittest.TestCase):
         ):
             self.assertIn(marker,publications)
         self.assertIn("rmeta.get('runtimeKind')=='multiservice'",ui)
-        self.assertIn('Ativo na Produção',ui)
+        self.assertIn('Produção atual · ',ui)
+        self.assertIn('publication-active-card',ui)
 
 
 if __name__=='__main__':unittest.main()
