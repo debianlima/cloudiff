@@ -1,0 +1,119 @@
+{
+  "format": "cloudiff-runtime-backfill/v1",
+  "generated_at": "2026-12-19T00:00:00Z",
+  "source": {
+    "kind": "sqlite",
+    "path": "C:/fixtures/legacy/komodo-agent-pre-v144.db",
+    "read_only": true
+  },
+  "tables": {
+    "project_base_state": {
+      "present": true,
+      "columns": [
+        "project",
+        "public_number",
+        "workspace_container",
+        "updated_at"
+      ],
+      "row_count": 1,
+      "rows": [
+        {
+          "project": "legacy",
+          "public_number": 1003,
+          "workspace_container": "cloudif-p1003-base",
+          "updated_at": "2026-12-01T01:02:03-0300"
+        }
+      ]
+    },
+    "project_base_revisions": {
+      "present": true,
+      "columns": [
+        "project",
+        "revision",
+        "image",
+        "image_id",
+        "created_at"
+      ],
+      "row_count": 1,
+      "rows": [
+        {
+          "project": "legacy",
+          "revision": 1,
+          "image": "cloudif/base-legacy:r1",
+          "image_id": "sha256:legacy",
+          "created_at": "2026-12-01T01:02:03-0300"
+        }
+      ]
+    },
+    "project_preview_state": {
+      "present": true,
+      "columns": [
+        "project",
+        "public_number",
+        "updated_at"
+      ],
+      "row_count": 1,
+      "rows": [
+        {
+          "project": "legacy",
+          "public_number": 1003,
+          "updated_at": "2026-12-01T01:02:03-0300"
+        }
+      ]
+    },
+    "publication_runtimes": {
+      "present": false,
+      "columns": [],
+      "row_count": 0,
+      "rows": []
+    },
+    "stage_production_releases": {
+      "present": true,
+      "columns": [
+        "project",
+        "public_number",
+        "publication_number",
+        "candidate_number",
+        "deploy_number",
+        "image",
+        "image_id",
+        "container",
+        "created_at",
+        "updated_at"
+      ],
+      "row_count": 1,
+      "rows": [
+        {
+          "project": "legacy",
+          "public_number": 1003,
+          "publication_number": 1,
+          "candidate_number": 1,
+          "deploy_number": 1,
+          "image": "cloudif/stage-legacy:p1",
+          "image_id": "sha256:stage",
+          "container": "cloudif-p1003-p1-publication-web",
+          "created_at": "2026-12-01T01:02:03-0300",
+          "updated_at": "2026-12-01T01:10:00-0300"
+        }
+      ]
+    },
+    "project_member_terminals": {
+      "present": true,
+      "columns": [
+        "project",
+        "username",
+        "stack_id",
+        "updated_at"
+      ],
+      "row_count": 1,
+      "rows": [
+        {
+          "project": "legacy",
+          "username": "carol",
+          "stack_id": "stack-legacy",
+          "updated_at": "2026-12-01T01:05:00-0300"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,309 @@
+{
+  "format": "cloudiff-runtime-backfill/v1",
+  "generated_at": "2026-12-19T00:00:00Z",
+  "source": {
+    "kind": "sqlite",
+    "path": "C:/fixtures/legacy/komodo-agent.db",
+    "read_only": true
+  },
+  "tables": {
+    "project_base_state": {
+      "present": true,
+      "columns": [
+        "project",
+        "public_number",
+        "workspace_container",
+        "current_revision",
+        "current_image",
+        "current_image_id",
+        "runtime_template",
+        "php_version",
+        "updated_at",
+        "updated_by"
+      ],
+      "row_count": 2,
+      "rows": [
+        {
+          "project": "demo",
+          "public_number": 1001,
+          "workspace_container": "cloudif-p1001-base",
+          "current_revision": 2,
+          "current_image": "cloudif/base-demo:r2",
+          "current_image_id": "sha256:aaa",
+          "runtime_template": "node22",
+          "php_version": "8.3",
+          "updated_at": "2026-12-13T10:00:00-0300",
+          "updated_by": "portal"
+        },
+        {
+          "project": "alpha",
+          "public_number": 1002,
+          "workspace_container": "cloudif-p1002-base",
+          "current_revision": 1,
+          "current_image": "cloudif/base-alpha:r1",
+          "current_image_id": "sha256:bbb",
+          "runtime_template": "node20",
+          "php_version": "8.2",
+          "updated_at": "2026-12-12T09:30:00-0300",
+          "updated_by": "ops"
+        }
+      ]
+    },
+    "project_base_revisions": {
+      "present": true,
+      "columns": [
+        "project",
+        "revision",
+        "image",
+        "image_id",
+        "runtime_template",
+        "php_version",
+        "created_at",
+        "created_by"
+      ],
+      "row_count": 3,
+      "rows": [
+        {
+          "project": "demo",
+          "revision": 1,
+          "image": "cloudif/base-demo:r1",
+          "image_id": "sha256:111",
+          "runtime_template": "node22",
+          "php_version": "8.3",
+          "created_at": "2026-12-10T08:00:00-0300",
+          "created_by": "portal"
+        },
+        {
+          "project": "demo",
+          "revision": 2,
+          "image": "cloudif/base-demo:r2",
+          "image_id": "sha256:aaa",
+          "runtime_template": "node22",
+          "php_version": "8.3",
+          "created_at": "2026-12-13T10:00:00-0300",
+          "created_by": "portal"
+        },
+        {
+          "project": "alpha",
+          "revision": 1,
+          "image": "cloudif/base-alpha:r1",
+          "image_id": "sha256:bbb",
+          "runtime_template": "node20",
+          "php_version": "8.2",
+          "created_at": "2026-12-12T09:30:00-0300",
+          "created_by": "ops"
+        }
+      ]
+    },
+    "project_preview_state": {
+      "present": true,
+      "columns": [
+        "project",
+        "public_number",
+        "generation",
+        "container",
+        "source_image",
+        "source_image_id",
+        "startup_json",
+        "workspace_path",
+        "status",
+        "git_sync_status",
+        "git_sync_message",
+        "git_head",
+        "environment_revision",
+        "environment_digest",
+        "updated_at",
+        "updated_by",
+        "stack_id",
+        "stack_name",
+        "git_branch"
+      ],
+      "row_count": 2,
+      "rows": [
+        {
+          "project": "demo",
+          "public_number": 1001,
+          "generation": 1,
+          "container": "cloudif-p1001-w1-preview-web",
+          "source_image": "cloudif/base-demo:r2",
+          "source_image_id": "sha256:aaa",
+          "startup_json": "{\"entrypoint\":[\"sh\"],\"cmd\":[\"npm\",\"run\",\"dev\"]}",
+          "workspace_path": "/srv/cloudif/preview-data/demo",
+          "status": "online",
+          "git_sync_status": "ok",
+          "git_sync_message": "",
+          "git_head": "abc123",
+          "environment_revision": 4,
+          "environment_digest": "sha256:env1",
+          "updated_at": "2026-12-13T11:00:00-0300",
+          "updated_by": "portal",
+          "stack_id": "stack-preview-1",
+          "stack_name": "cloudif-p1001-w1-preview",
+          "git_branch": "feature/demo"
+        },
+        {
+          "project": "alpha",
+          "public_number": 1002,
+          "generation": 1,
+          "container": "cloudif-p1002-w1-preview-web",
+          "source_image": "cloudif/base-alpha:r1",
+          "source_image_id": "sha256:bbb",
+          "startup_json": "{}",
+          "workspace_path": "/srv/cloudif/preview-data/alpha",
+          "status": "unhealthy",
+          "git_sync_status": "degraded",
+          "git_sync_message": "network",
+          "git_head": "ddd999",
+          "environment_revision": 0,
+          "environment_digest": "",
+          "updated_at": "2026-12-12T09:45:00-0300",
+          "updated_by": "preview-auto-sync",
+          "stack_id": "stack-preview-2",
+          "stack_name": "cloudif-p1002-w1-preview",
+          "git_branch": "main"
+        }
+      ]
+    },
+    "publication_runtimes": {
+      "present": true,
+      "columns": [
+        "project",
+        "public_number",
+        "deploy_number",
+        "stack_id",
+        "stack_name",
+        "container",
+        "commit_sha",
+        "status",
+        "is_active",
+        "updated_at"
+      ],
+      "row_count": 3,
+      "rows": [
+        {
+          "project": "demo",
+          "public_number": 1001,
+          "deploy_number": 7,
+          "stack_id": "stack-w1",
+          "stack_name": "cloudif-p1001-w1",
+          "container": "cloudif-p1001-d7-web",
+          "commit_sha": "abc123",
+          "status": "ready",
+          "is_active": 1,
+          "updated_at": "2026-12-13T12:00:00-0300"
+        },
+        {
+          "project": "demo",
+          "public_number": 1001,
+          "deploy_number": 8,
+          "stack_id": "stack-w2",
+          "stack_name": "cloudif-p1001-w2",
+          "container": "cloudif-p1001-d8-web",
+          "commit_sha": "def456",
+          "status": "ready",
+          "is_active": 0,
+          "updated_at": "2026-12-13T12:30:00-0300"
+        },
+        {
+          "project": "alpha",
+          "public_number": 1002,
+          "deploy_number": 2,
+          "stack_id": "stack-w3",
+          "stack_name": "cloudif-p1002-w1",
+          "container": "cloudif-p1002-d2-web",
+          "commit_sha": "ddd999",
+          "status": "failed",
+          "is_active": 0,
+          "updated_at": "2026-12-12T10:00:00+0000"
+        }
+      ]
+    },
+    "stage_production_releases": {
+      "present": true,
+      "columns": [
+        "project",
+        "public_number",
+        "publication_number",
+        "candidate_number",
+        "deploy_number",
+        "image",
+        "image_id",
+        "container",
+        "status",
+        "is_active",
+        "environment_revision",
+        "environment_digest",
+        "created_at",
+        "created_by",
+        "updated_at"
+      ],
+      "row_count": 2,
+      "rows": [
+        {
+          "project": "demo",
+          "public_number": 1001,
+          "publication_number": 3,
+          "candidate_number": 7,
+          "deploy_number": 7,
+          "image": "cloudif/stage-demo:p3",
+          "image_id": "sha256:ccc",
+          "container": "cloudif-p1001-p3-publication-web",
+          "status": "ready",
+          "is_active": 1,
+          "environment_revision": 4,
+          "environment_digest": "sha256:env1",
+          "created_at": "2026-12-13T12:05:00-0300",
+          "created_by": "portal",
+          "updated_at": "2026-12-13T12:10:00-0300"
+        },
+        {
+          "project": "demo",
+          "public_number": 1001,
+          "publication_number": 2,
+          "candidate_number": 6,
+          "deploy_number": 6,
+          "image": "cloudif/stage-demo:p2",
+          "image_id": "sha256:222",
+          "container": "cloudif-p1001-p2-publication-web",
+          "status": "deleted",
+          "is_active": 0,
+          "environment_revision": 3,
+          "environment_digest": "sha256:env0",
+          "created_at": "2026-12-12T12:00:00-0300",
+          "created_by": "portal",
+          "updated_at": "2026-12-12T13:00:00-0300"
+        }
+      ]
+    },
+    "project_member_terminals": {
+      "present": true,
+      "columns": [
+        "project",
+        "username",
+        "stack_id",
+        "terminal",
+        "target_json",
+        "updated_at"
+      ],
+      "row_count": 2,
+      "rows": [
+        {
+          "project": "demo",
+          "username": "alice",
+          "stack_id": "stack-w1",
+          "terminal": "t-1",
+          "target_json": "{\"type\":\"Stack\",\"params\":{\"stack\":\"stack-w1\",\"service\":\"web\"}}",
+          "updated_at": "2026-12-13T12:15:00-0300"
+        },
+        {
+          "project": "demo",
+          "username": "bob",
+          "stack_id": "stack-w2",
+          "terminal": "t-2",
+          "target_json": "{\"type\":\"Stack\",\"params\":{\"stack\":\"stack-w2\",\"service\":\"web\"}}",
+          "updated_at": "2026-12-13T12:20:00+0000"
+        }
+      ]
+    }
+  }
+}

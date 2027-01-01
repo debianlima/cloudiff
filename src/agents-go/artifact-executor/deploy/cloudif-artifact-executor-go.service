@@ -1,0 +1,43 @@
+[Unit]
+Description=CloudIFF artifact build, SBOM and scan executor (Go)
+Documentation=file:///opt/cloudiff/artifact-executor/CONTRACT.md
+After=docker.service network-online.target cloudif-forja-agent-go.service
+Wants=network-online.target
+Requires=docker.service cloudif-forja-agent-go.service
+PartOf=docker.service
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=root
+Group=root
+EnvironmentFile=/etc/cloudif/artifact-executor.env
+EnvironmentFile=-/etc/cloudif/artifact-executor-go.env
+Environment=CLOUDIF_FORJA_LOCAL_URL=http://127.0.0.1:18095
+ExecStart=/opt/cloudiff/artifact-executor/artifact-executor
+Restart=on-failure
+RestartSec=5s
+TimeoutStopSec=40
+KillSignal=SIGTERM
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+RestrictRealtime=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+SystemCallArchitectures=native
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+ReadWritePaths=/srv/cloudif/artifacts /var/lib/cloudif/artifact-executor /var/run/docker.sock
+ReadOnlyPaths=/etc/cloudif/artifact-executor.env /etc/cloudif/artifact-executor-go.env /etc/komodo/stacks /srv/cloudif/scanners /opt/cloudiff/artifact-executor
+MemoryMax=1G
+TasksMax=256
+LimitNOFILE=65536
+
+[Install]
+WantedBy=multi-user.target

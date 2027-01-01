@@ -1,0 +1,60 @@
+# Lab copy of /etc/systemd/system/cloudif-production-public-executor.service.
+# The sandbox directives are byte-identical to MIGRATION.md §4. Only two
+# values are lab-specific and are called out in VALIDATION.md:
+#   1. EnvironmentFile  -> the lab env file (never the production one)
+#   2. the listen address is overridden in that env file to 127.0.0.1:18220,
+#      because 10.62.91.2 exists only on forja. The port stays 18220.
+[Unit]
+Description=CloudIFF production public executor (Go, blue-green) [LAB]
+After=network-online.target docker.service
+Wants=network-online.target
+Requires=docker.service
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+User=cloudif-prod-public
+Group=cloudif-prod-public
+SupplementaryGroups=docker
+UMask=0077
+EnvironmentFile=/etc/cloudif/production-public-lab.env
+Environment=GOMEMLIMIT=48MiB
+ExecStart=/usr/local/lib/cloudif/production-public-executor/production-public-executor
+Restart=always
+RestartSec=2s
+TimeoutStopSec=180s
+KillSignal=SIGTERM
+StateDirectory=cloudif/production-public
+StateDirectoryMode=0750
+RuntimeDirectory=cloudif-production-public
+RuntimeDirectoryMode=0750
+
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectHome=true
+ProtectSystem=strict
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+RestrictSUIDSGID=true
+RestrictRealtime=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+CapabilityBoundingSet=
+AmbientCapabilities=
+LimitNOFILE=4096
+
+IPAddressDeny=any
+IPAddressAllow=localhost
+IPAddressAllow=10.62.91.2/32
+IPAddressAllow=10.62.91.3/32
+IPAddressAllow=172.23.0.0/16
+
+[Install]
+WantedBy=multi-user.target

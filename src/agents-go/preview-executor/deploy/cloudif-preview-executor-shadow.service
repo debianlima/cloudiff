@@ -1,0 +1,51 @@
+[Unit]
+Description=CloudIFF preview executor (Go) — shadow on :18231
+Documentation=file:/opt/cloudiff/preview-executor/current/README.md
+Wants=docker.service network-online.target
+After=docker.service network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+User=cloudif-preview
+Group=cloudif-preview
+SupplementaryGroups=docker
+EnvironmentFile=/etc/cloudif/preview-executor-shadow.env
+ExecStart=/opt/cloudiff/preview-executor/current/bin/preview-executor serve
+Restart=on-failure
+RestartSec=2s
+TimeoutStopSec=40s
+LimitNOFILE=4096
+UMask=0077
+
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectHome=true
+ProtectSystem=strict
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+ProtectProc=invisible
+ProcSubset=pid
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+MemoryMax=64M
+TasksMax=64
+CapabilityBoundingSet=
+AmbientCapabilities=
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+ReadWritePaths=/var/lib/cloudif/preview-executor-shadow
+ReadOnlyPaths=/etc/cloudif/preview-executor-shadow.env -/run/docker.sock
+
+[Install]
+WantedBy=multi-user.target

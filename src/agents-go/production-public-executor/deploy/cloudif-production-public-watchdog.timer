@@ -1,0 +1,11 @@
+[Unit]
+Description=Run the production public executor watchdog every minute
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=1min
+AccuracySec=10s
+Unit=cloudif-production-public-watchdog.service
+
+[Install]
+WantedBy=timers.target
