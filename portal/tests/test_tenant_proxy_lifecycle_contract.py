@@ -51,7 +51,7 @@ class TenantProxyLifecycleContractTest(unittest.TestCase):
         source = (ROOT / "components/control-plane/srv/cloudif/lib/cloudif_admin_tenant_delete.py").read_text()
         for marker in (
             "def _remove_proxy_tenant",
-            "http://10.62.91.3/tenant/delete",
+            "http://10.62.91.25:18160/tenant/delete",
             '"proxy_cleanup": proxy_cleanup',
             "Rota pública e rotas internas removidas",
         ):

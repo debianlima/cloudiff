@@ -150,7 +150,7 @@ def _ensure_linked_compose_preview(slug,num,binding):
     data=deployed.get('data') if isinstance(deployed,dict) else {};data=data if isinstance(data,dict) else {}
     if not deployed.get('ok') or data.get('ok') is not True or str(data.get('deploy_status') or '') not in {'completed','ready'}:
         raise RuntimeError('O Komodo não conseguiu atualizar o Preview a partir do Forgejo vinculado.')
-    generation=_fixed_preview_generation(slug);_,_,npm_token=_clients();pstatus,pdata=_post('http://10.62.91.3/stage',{'public_number':int(num),'stage':'preview','number':generation},npm_token,host='cloudif-publisher.internal',timeout=300)
+    generation=_fixed_preview_generation(slug);_,_,npm_token=_clients();pstatus,pdata=_post('http://10.62.91.25:18160/stage',{'public_number':int(num),'stage':'preview','number':generation},npm_token,host='cloudif-publisher.internal',timeout=300)
     if pstatus//100!=2 or pdata.get('ok') is not True:raise RuntimeError(_publication_error('https',pdata))
     result=_linked_compose_status(slug,num,binding)
     if not result.get('healthy'):raise RuntimeError('O stack Forgejo/Komodo não ficou saudável após a atualização do Preview.')
@@ -212,7 +212,7 @@ def _create_linked_compose_homologation_candidate(slug,num,candidate,actor,progr
     if planned_commit and not hmac.compare_digest(planned_commit,source_commit):raise RuntimeError('O HEAD Forgejo mudou durante a criação do candidato; gere novamente.')
     bridge=_multiservice_bridge(slug,deployment_id,num,'homologation',candidate,trace+'-bridge')
     notify('https','Preparando URL pública de Homologação.')
-    _,_,npm_token=_clients();hstatus,hdata=_post('http://10.62.91.3/stage',{'public_number':num,'stage':'homologation','number':candidate},npm_token,host='cloudif-publisher.internal',timeout=300)
+    _,_,npm_token=_clients();hstatus,hdata=_post('http://10.62.91.25:18160/stage',{'public_number':num,'stage':'homologation','number':candidate},npm_token,host='cloudif-publisher.internal',timeout=300)
     if hstatus//100!=2 or not hdata.get('ok'):raise RuntimeError(_publication_error('https',hdata))
     ident=_stage_identity(num,'homologation',candidate)
     if not _external_ok(ident['hostname']):raise RuntimeError('Validação HTTPS externa falhou para '+ident['hostname'])
@@ -310,7 +310,7 @@ def _create_preview_runtime_homologation_candidate(slug,num,candidate,actor,user
     deployment_id=str(deployed.get('deployment_id') or '');artifact_id='sha256:'+snapshot_digest
     bridge_result=_multiservice_bridge(slug,deployment_id,num,'homologation',candidate,trace+'-bridge')
     notify('https','Preparando URL pública de Homologação.')
-    _,_,npm_token=_clients();hstatus,hdata=_post('http://10.62.91.3/stage',{'public_number':num,'stage':'homologation','number':candidate},npm_token,host='cloudif-publisher.internal',timeout=300)
+    _,_,npm_token=_clients();hstatus,hdata=_post('http://10.62.91.25:18160/stage',{'public_number':num,'stage':'homologation','number':candidate},npm_token,host='cloudif-publisher.internal',timeout=300)
     if hstatus//100!=2 or not hdata.get('ok'):raise RuntimeError(_publication_error('https',hdata))
     ident=_stage_identity(num,'homologation',candidate)
     if not _external_ok(ident['hostname']):raise RuntimeError('Validação HTTPS externa falhou para '+ident['hostname'])
@@ -455,12 +455,12 @@ def _publish_linked_compose_homologated_candidate(slug,candidate,project,publica
     num=int(candidate['public_number']);runtime_host=(f'{num}.cloudiff.duckdns.org' if slug=='paperclip' else '')
     bridge=_multiservice_bridge(slug,deployment_id,num,'publication',publication,trace+'-bridge',runtime_host=runtime_host)
     _,_,npm_token=_clients();notify('https','Preparando URL P e domínio estável para a mesma instância homologada.')
-    pstage,pdata=_post('http://10.62.91.3/stage',{'public_number':num,'stage':'publication','number':publication},npm_token,host='cloudif-publisher.internal',timeout=300)
+    pstage,pdata=_post('http://10.62.91.25:18160/stage',{'public_number':num,'stage':'publication','number':publication},npm_token,host='cloudif-publisher.internal',timeout=300)
     if pstage//100!=2 or not pdata.get('ok'):raise RuntimeError(_publication_error('https',pdata))
     ident=_stage_identity(num,'publication',publication)
     if not _external_ok(ident['hostname']):raise RuntimeError('Validação HTTPS externa falhou para '+ident['hostname'])
     activation=_multiservice_activate_bridge(slug,num,publication,trace+'-activate')
-    pstatus,publisher=_post('http://10.62.91.3/publish',{'public_number':num,'deploy_number':int(candidate['deploy_number']),'alias':alias},npm_token,host='cloudif-publisher.internal',timeout=300)
+    pstatus,publisher=_post('http://10.62.91.25:18160/publish',{'public_number':num,'deploy_number':int(candidate['deploy_number']),'alias':alias},npm_token,host='cloudif-publisher.internal',timeout=300)
     if pstatus//100!=2 or not publisher.get('ok'):raise RuntimeError(_publication_error('https',publisher))
     stable=f'{num}.cloudiff.duckdns.org'
     if not _external_ok(stable):raise RuntimeError('Validação da URL estável falhou após ativação.')
@@ -581,14 +581,16 @@ def _multiservice_preview_profile(slug):
 
 def _ensure_multiservice_preview(slug,num,user):
     profile=_multiservice_preview_profile(slug);client=_multiservice_preview_client();actor=str(user.get('username') or 'portal');groups=[str(x) for x in (user.get('groups') or [])]
-    common={'build_job_id':profile['build']['job_id'],'ttl_seconds':7200,'actor_user':actor,'actor_groups':groups,'runtime_variables':profile['runtime_variables'],'generated_secrets':profile['generated_secrets'],'dependencies':profile['dependencies']}
+    # W main (canonico): preview_kind=main nao tem TTL e fica vinculado ao main; o contrato
+    # CONTRATO-PREVIEWS-20261221 ignora ttl_seconds para main (enviado por compatibilidade).
+    common={'build_job_id':profile['build']['job_id'],'preview_kind':'main','source_branch':'main','ttl_seconds':0,'actor_user':actor,'actor_groups':groups,'runtime_variables':profile['runtime_variables'],'generated_secrets':profile['generated_secrets'],'dependencies':profile['dependencies']}
     status,plan=_bearer_json('POST',client['url']+'/v1/plan',client['token'],common,timeout=90)
     if status!=200 or plan.get('ok') is not True:raise RuntimeError('Não foi possível planejar o Preview multissserviço.')
     create={**common,'preview_plan_digest':str(plan.get('preview_plan_digest') or '')};status,result=_bearer_json('POST',client['url']+'/v1/previews',client['token'],create,timeout=300)
     if status not in {200,201} or result.get('ok') is not True:raise RuntimeError('Não foi possível criar o Preview multissserviço.')
     preview_id=str(result.get('preview_id') or '');bridge_payload={'preview_id':preview_id,'public_number':int(num),'workspace_number':1,'actor_user':actor,'actor_groups':groups};status,bridge=_bearer_json('POST',client['url']+'/v1/workspace-bridges',client['token'],bridge_payload,timeout=120)
     if status not in {200,201} or bridge.get('ok') is not True:raise RuntimeError('Não foi possível atualizar o endereço W1 do Preview.')
-    ident=_stage_identity(num,'preview',1);_,_,npm_token=_clients();pstatus,pdata=_post('http://10.62.91.3/stage',{'public_number':int(num),'stage':'preview','number':1},npm_token,host='cloudif-publisher.internal',timeout=300)
+    ident=_stage_identity(num,'preview',1);_,_,npm_token=_clients();pstatus,pdata=_post('http://10.62.91.25:18160/stage',{'public_number':int(num),'stage':'preview','number':1},npm_token,host='cloudif-publisher.internal',timeout=300)
     if pstatus//100!=2 or pdata.get('ok') is not True:raise RuntimeError(_publication_error('https',pdata))
     return {'ok':True,'configured':True,'project':slug,'public_number':int(num),'generation':1,'stageCode':'W1','hostname':ident['hostname'],'url':ident['url'],'previewId':preview_id,'buildJobId':profile['build']['job_id'],'bridge':bridge.get('bridge'),'previousPreviewId':bridge.get('previous_preview_id') or '','runtimeKind':'multiservice','mongoEphemeral':bool(profile['dependencies']),'generatedSecretsEphemeral':True,'secretValuesIncluded':False}
 
@@ -722,7 +724,7 @@ def _number(con,slug):
 
 def _clients():
     k=_env('/etc/cloudif/komodo-publication-client.env'); n=_env('/etc/cloudif/npm-publisher-client.env')
-    ku=(k.get('KOMODO_PUBLICATION_URL') or 'http://10.62.91.2:18098').rstrip('/'); kt=k.get('KOMODO_PUBLICATION_TOKEN','')
+    ku=(k.get('KOMODO_PUBLICATION_URL') or 'http://10.62.91.26:18098').rstrip('/'); kt=k.get('KOMODO_PUBLICATION_TOKEN','')
     nt=n.get('NPM_PUBLISHER_TOKEN','')
     if not kt or not nt: raise RuntimeError('Credenciais internas de publicação ausentes.')
     return ku,kt,nt
@@ -958,7 +960,7 @@ def ensure_preview(slug,user):
             data=_runtime_preview(slug,num,'ensure',{'actor':user.get('username') or 'portal','environment_revision':int(runtime['environmentRevision']),'environment_digest':str(runtime['environmentDigest']),'environment_variables':values},240)
         finally:
             if isinstance(values,dict):values.clear();runtime['values']={}
-        ident=_stage_identity(num,'preview',int(data.get('generation') or 1));_,_,nt=_clients();status,pub=_post('http://10.62.91.3/stage',{'public_number':num,'stage':'preview','number':int(data.get('generation') or 1)},nt,host='cloudif-publisher.internal',timeout=300)
+        ident=_stage_identity(num,'preview',int(data.get('generation') or 1));_,_,nt=_clients();status,pub=_post('http://10.62.91.25:18160/stage',{'public_number':num,'stage':'preview','number':int(data.get('generation') or 1)},nt,host='cloudif-publisher.internal',timeout=300)
         if status//100!=2 or not pub.get('ok'):raise RuntimeError(_publication_error('https',pub))
         data.update({'url':ident['url'],'hostname':ident['hostname'],'stageCode':ident['code'],'publisher':{'ok':True}});return data
 
@@ -1081,7 +1083,7 @@ def recreate_preview(slug,user,source='production'):
     finally:
         if isinstance(values,dict):values.clear();runtime['values']={}
     if status//100!=2 or not data.get('ok'):raise RuntimeError(_publication_error('preview',data))
-    generation=int(data.get('generation') or 1);pstatus,pdata=_post('http://10.62.91.3/stage',{'public_number':num,'stage':'preview','number':generation},nt,host='cloudif-publisher.internal',timeout=300)
+    generation=int(data.get('generation') or 1);pstatus,pdata=_post('http://10.62.91.25:18160/stage',{'public_number':num,'stage':'preview','number':generation},nt,host='cloudif-publisher.internal',timeout=300)
     if pstatus//100!=2 or not pdata.get('ok'):raise RuntimeError(_publication_error('https',pdata))
     data.update({'url':_stage_identity(num,'preview',generation)['url'],'stageCode':'W'+str(generation)});return data
 
@@ -1108,7 +1110,7 @@ def _create_multiservice_homologation_candidate(slug,num,candidate,actor,progres
     artifact_id,apps=_multiservice_artifact_identity(plan);deployment_id=str(deployed['deployment_id'])
     bridge=_multiservice_bridge(slug,deployment_id,num,'homologation',candidate,trace+'-bridge')
     notify('https','Preparando URL pública de Homologação.')
-    _,_,npm_token=_clients();hstatus,hdata=_post('http://10.62.91.3/stage',{'public_number':num,'stage':'homologation','number':candidate},npm_token,host='cloudif-publisher.internal',timeout=300)
+    _,_,npm_token=_clients();hstatus,hdata=_post('http://10.62.91.25:18160/stage',{'public_number':num,'stage':'homologation','number':candidate},npm_token,host='cloudif-publisher.internal',timeout=300)
     if hstatus//100!=2 or not hdata.get('ok'):raise RuntimeError(_publication_error('https',hdata))
     ident=_stage_identity(num,'homologation',candidate)
     if not _external_ok(ident['hostname']):raise RuntimeError('Validação HTTPS externa falhou para '+ident['hostname'])
@@ -1220,12 +1222,12 @@ def _publish_multiservice_homologated_candidate(slug,candidate,project,publicati
     deployment_id=str(deployed['deployment_id']);num=int(candidate['public_number'])
     bridge=_multiservice_bridge(slug,deployment_id,num,'publication',publication,trace+'-bridge')
     _,_,npm_token=_clients();notify('https','Preparando URL P e domínio estável.')
-    pstage,pdata=_post('http://10.62.91.3/stage',{'public_number':num,'stage':'publication','number':publication},npm_token,host='cloudif-publisher.internal',timeout=300)
+    pstage,pdata=_post('http://10.62.91.25:18160/stage',{'public_number':num,'stage':'publication','number':publication},npm_token,host='cloudif-publisher.internal',timeout=300)
     if pstage//100!=2 or not pdata.get('ok'):raise RuntimeError(_publication_error('https',pdata))
     ident=_stage_identity(num,'publication',publication)
     if not _external_ok(ident['hostname']):raise RuntimeError('Validação HTTPS externa falhou para '+ident['hostname'])
     activation=_multiservice_activate_bridge(slug,num,publication,trace+'-activate')
-    pstatus,publisher=_post('http://10.62.91.3/publish',{'public_number':num,'deploy_number':int(candidate['deploy_number']),'alias':alias},npm_token,host='cloudif-publisher.internal',timeout=300)
+    pstatus,publisher=_post('http://10.62.91.25:18160/publish',{'public_number':num,'deploy_number':int(candidate['deploy_number']),'alias':alias},npm_token,host='cloudif-publisher.internal',timeout=300)
     if pstatus//100!=2 or not publisher.get('ok'):raise RuntimeError(_publication_error('https',publisher))
     stable=f'{num}.cloudiff.duckdns.org'
     if not _external_ok(stable):raise RuntimeError('Validação da URL estável falhou após ativação.')
@@ -1268,9 +1270,9 @@ def publish_homologated_candidate(slug,candidate_number,user,progress=None,publi
     if rstatus//100!=2 or not released.get('ok'):raise RuntimeError(str(released.get('message') or _publication_error('promote',released)))
     if not str(released.get('artifactImageId') or '') or str(released.get('artifactImageId'))!=str(candidate['artifact_image_id']):raise RuntimeError('O digest publicado não corresponde ao artefato homologado.')
     notify('https','Ativando URL de Publicação e domínio estável.')
-    pstage,pdata=_post('http://10.62.91.3/stage',{'public_number':num,'stage':'publication','number':publication},nt,host='cloudif-publisher.internal',timeout=300)
+    pstage,pdata=_post('http://10.62.91.25:18160/stage',{'public_number':num,'stage':'publication','number':publication},nt,host='cloudif-publisher.internal',timeout=300)
     if pstage//100!=2 or not pdata.get('ok'):raise RuntimeError(_publication_error('https',pdata))
-    pstatus,publisher=_post('http://10.62.91.3/publish',{'public_number':num,'deploy_number':int(candidate['deploy_number']),'alias':alias},nt,host='cloudif-publisher.internal',timeout=300)
+    pstatus,publisher=_post('http://10.62.91.25:18160/publish',{'public_number':num,'deploy_number':int(candidate['deploy_number']),'alias':alias},nt,host='cloudif-publisher.internal',timeout=300)
     if pstatus//100!=2 or not publisher.get('ok'):raise RuntimeError(_publication_error('https',publisher))
     ident=_stage_identity(num,'publication',publication);stable=f'{num}.cloudiff.duckdns.org';now=_now();con=sqlite3.connect(DB);con.row_factory=sqlite3.Row;_ensure_schema(con)
     con.execute('update production_releases set is_active=0 where project_slug=?',(slug,));con.execute('''insert into production_releases(project_slug,public_number,publication_number,candidate_number,deploy_number,stage_code,hostname,stable_hostname,artifact_image_id,status,is_active,environment_revision,environment_digest,created_by,created_at,published_at) values(?,?,?,?,?,?,?,?,?,'published',1,?,?,?,?,?)''',(slug,num,publication,int(candidate_number),int(candidate['deploy_number']),ident['code'],ident['hostname'],stable,str(candidate['artifact_image_id']),int(runtime['environmentRevision']),str(runtime['environmentDigest']),actor,now,now))
@@ -1339,7 +1341,7 @@ def historical_publication_prepare(slug,publication_number,user):
     else:
         ku,kt,_=_clients();status,data=_post(ku+'/komodo/publication/release/prepare',{'project':slug,'public_number':num,'publication_number':publication},kt,timeout=180)
         if status//100!=2 or not data.get('ok'):raise RuntimeError(_publication_error('promote',data))
-    pstage,pdata=_post('http://10.62.91.3/stage',{'public_number':num,'stage':'publication','number':publication},npm_token,host='cloudif-publisher.internal',timeout=300)
+    pstage,pdata=_post('http://10.62.91.25:18160/stage',{'public_number':num,'stage':'publication','number':publication},npm_token,host='cloudif-publisher.internal',timeout=300)
     if pstage//100!=2 or not pdata.get('ok'):raise RuntimeError(_publication_error('https',pdata))
     if not _external_ok(str(row['hostname'])):raise RuntimeError('A URL versionada da publicação histórica não ficou saudável.')
     _rm.project_changed(slug,'historical-production-started')
@@ -1479,11 +1481,11 @@ def rollback_publication(slug,publication_number,user):
         try:
             _multiservice_reactivate(slug,target_dep,'prepare',target_digest,trace+'-prepare');prepared=True
             _multiservice_bridge(slug,target_dep,num,'publication',int(publication_number),trace+'-bridge')
-            pstage,pdata=_post('http://10.62.91.3/stage',{'public_number':num,'stage':'publication','number':int(publication_number)},nt,host='cloudif-publisher.internal',timeout=300)
+            pstage,pdata=_post('http://10.62.91.25:18160/stage',{'public_number':num,'stage':'publication','number':int(publication_number)},nt,host='cloudif-publisher.internal',timeout=300)
             if pstage//100!=2 or not pdata.get('ok'):raise RuntimeError(_publication_error('https',pdata))
             if not _external_ok(str(row['hostname'])):raise RuntimeError('A URL versionada da publicação histórica não ficou saudável.')
             _multiservice_activate_bridge(slug,num,int(publication_number),trace+'-activate')
-            pstatus,publisher=_post('http://10.62.91.3/publish',{'public_number':num,'deploy_number':dep,'alias':alias},nt,host='cloudif-publisher.internal',timeout=300)
+            pstatus,publisher=_post('http://10.62.91.25:18160/publish',{'public_number':num,'deploy_number':dep,'alias':alias},nt,host='cloudif-publisher.internal',timeout=300)
             if pstatus//100!=2 or not publisher.get('ok'):raise RuntimeError(_publication_error('https',publisher))
             switched=True
             if not _external_ok(primary_host):raise RuntimeError('URL principal falhou após rollback.')
@@ -1502,9 +1504,9 @@ def rollback_publication(slug,publication_number,user):
                 try:
                     _multiservice_reactivate(slug,current_dep,'commit',current_digest,trace+'-restore-current-runtime')
                     _multiservice_bridge(slug,current_dep,num,'publication',current_number,trace+'-restore-current-bridge')
-                    _post('http://10.62.91.3/stage',{'public_number':num,'stage':'publication','number':current_number},nt,host='cloudif-publisher.internal',timeout=300)
+                    _post('http://10.62.91.25:18160/stage',{'public_number':num,'stage':'publication','number':current_number},nt,host='cloudif-publisher.internal',timeout=300)
                     _multiservice_activate_bridge(slug,num,current_number,trace+'-restore-current-alias')
-                    _post('http://10.62.91.3/publish',{'public_number':num,'deploy_number':current_deploy,'alias':alias},nt,host='cloudif-publisher.internal',timeout=300)
+                    _post('http://10.62.91.25:18160/publish',{'public_number':num,'deploy_number':current_deploy,'alias':alias},nt,host='cloudif-publisher.internal',timeout=300)
                 except Exception:pass
             if prepared:
                 try:_multiservice_deactivate_bridge(slug,target_dep,'publication',trace+'-abort-bridge')
@@ -1516,7 +1518,7 @@ def rollback_publication(slug,publication_number,user):
             raise
     status,data=_post(ku+'/komodo/publication/release/activate',{'project':slug,'public_number':num,'publication_number':int(publication_number)},kt,timeout=180)
     if status//100!=2 or not data.get('ok'):raise RuntimeError(_publication_error('promote',data))
-    pstatus,publisher=_post('http://10.62.91.3/publish',{'public_number':num,'deploy_number':dep,'alias':alias},nt,host='cloudif-publisher.internal',timeout=300)
+    pstatus,publisher=_post('http://10.62.91.25:18160/publish',{'public_number':num,'deploy_number':dep,'alias':alias},nt,host='cloudif-publisher.internal',timeout=300)
     if pstatus//100!=2 or not publisher.get('ok'):raise RuntimeError(_publication_error('https',publisher))
     if not _external_ok(primary_host):raise RuntimeError('URL principal falhou após rollback legado.')
     current_dep=str(current_detail.get('productionDeploymentId') or '') if current else ''
@@ -1565,7 +1567,7 @@ def publish_now(slug,user,progress=None,publication_snapshot=None):
     notify('https','Configurando HTTPS e endereços públicos.')
     alias_row=con.execute('select alias from project_publication_aliases where project_slug=?',(slug,)).fetchone()
     alias=str(alias_row[0]) if alias_row else ''
-    status,nres=_post('http://10.62.91.3/publish',{'public_number':num,'deploy_number':dep,'alias':alias},nt,host='cloudif-publisher.internal',timeout=300)
+    status,nres=_post('http://10.62.91.25:18160/publish',{'public_number':num,'deploy_number':dep,'alias':alias},nt,host='cloudif-publisher.internal',timeout=300)
     if status//100!=2 or not nres.get('ok'):
         con.close(); raise RuntimeError(_publication_error('https',nres))
     version_host=f'{num}-d{dep}.cloudiff.duckdns.org'
@@ -2057,7 +2059,7 @@ def set_alias(slug,alias,user):
     now=_now();actor=user.get('username') or 'portal'
     previous=con.execute('select alias,created_by,created_at,updated_at from project_publication_aliases where project_slug=?',(slug,)).fetchone()
     pub=con.execute('select public_number,deploy_number from project_publications where project_slug=? and is_active=1 order by id desc limit 1',(slug,)).fetchone();public_number=int(pub['public_number']) if pub else int(_number(con,slug));deploy_number=int(pub['deploy_number']) if pub else 0
-    _,_,nt=_clients();status,data=_post('http://10.62.91.3/alias',{'public_number':public_number,'deploy_number':deploy_number,'alias':alias},nt,host='cloudif-publisher.internal',timeout=300)
+    _,_,nt=_clients();status,data=_post('http://10.62.91.25:18160/alias',{'public_number':public_number,'deploy_number':deploy_number,'alias':alias},nt,host='cloudif-publisher.internal',timeout=300)
     if status//100!=2 or not data.get('ok'):
         con.close()
         raise RuntimeError(_publication_error('https',data))
@@ -2110,7 +2112,7 @@ def activate(slug,deploy_number,user):
         if status//100!=2 or not pres.get('ok'):
             con.close();raise RuntimeError(_publication_error('promote',pres))
     alias_row=con.execute('select alias from project_publication_aliases where project_slug=?',(slug,)).fetchone();alias=str(alias_row[0]) if alias_row else ''
-    pstatus,publisher=_post('http://10.62.91.3/publish',{'public_number':num,'deploy_number':dep,'alias':alias},nt,host='cloudif-publisher.internal',timeout=300)
+    pstatus,publisher=_post('http://10.62.91.25:18160/publish',{'public_number':num,'deploy_number':dep,'alias':alias},nt,host='cloudif-publisher.internal',timeout=300)
     if pstatus//100!=2 or not publisher.get('ok'):
         con.close();raise RuntimeError(_publication_error('https',publisher))
     if not _external_ok(f'{num}.cloudiff.duckdns.org'):
@@ -2269,7 +2271,7 @@ def homologate_candidate(slug,candidate_number,user,decision='approved',note='')
             cleanup['ok']=False;cleanup['runtimeError']='missing_deployment_id'
     try:
         _,_,nt=_clients()
-        pstatus,pdata=_post('http://10.62.91.3/stage/delete',{'public_number':num,'stage':'homologation','number':int(candidate_number)},nt,host='cloudif-publisher.internal',timeout=120)
+        pstatus,pdata=_post('http://10.62.91.25:18160/stage/delete',{'public_number':num,'stage':'homologation','number':int(candidate_number)},nt,host='cloudif-publisher.internal',timeout=120)
         cleanup['publisher']={'ok':pstatus//100==2 and pdata.get('ok') is not False,'status':pstatus}
     except Exception as exc:
         cleanup['publisher']={'ok':False,'error':type(exc).__name__}
@@ -2290,7 +2292,7 @@ def publish_homologated_candidate(slug,candidate_number,user,progress=None,publi
         con=sqlite3.connect(DB);con.row_factory=sqlite3.Row;_ensure_schema(con)
         row=con.execute('select public_number from publication_candidates where project_slug=? and candidate_number=?',(slug,int(candidate_number))).fetchone();con.close()
         if row:
-            _,_,nt=_clients();status,data=_post('http://10.62.91.3/stage/delete',{'public_number':int(row['public_number']),'stage':'homologation','number':int(candidate_number)},nt,host='cloudif-publisher.internal',timeout=120)
+            _,_,nt=_clients();status,data=_post('http://10.62.91.25:18160/stage/delete',{'public_number':int(row['public_number']),'stage':'homologation','number':int(candidate_number)},nt,host='cloudif-publisher.internal',timeout=120)
             result['homologationStageRemoved']=bool(status//100==2 and data.get('ok') is not False)
     except Exception as exc:
         result['homologationStageRemoved']=False;result['homologationStageCleanupError']=type(exc).__name__
@@ -2320,7 +2322,7 @@ def create_homologation_candidate(slug,user,progress=None,candidate_number=None,
 def _executor_runtime_client():
     cfg=_env('/etc/cloudif/multiservice-deployment-executor.env');token=cfg.get('CLOUDIF_MULTISERVICE_DEPLOYMENT_EXECUTOR_TOKEN','')
     if not token:raise RuntimeError('Credencial interna do executor ausente.')
-    return 'http://10.62.91.2:18098/cloudif/executor',token
+    return 'http://10.62.91.26:18230',token
 
 def _remove_compose_runtime(deployment_id):
     base,token=_executor_runtime_client();status,result=_bearer_json('DELETE',base+'/v1/deployments/'+urllib.parse.quote(str(deployment_id),safe=''),token,timeout=180)
@@ -2427,7 +2429,7 @@ def _multiservice_remove_deployment(slug,deployment_id):
 
 def _publisher_delete_stage(public_number,stage,number,npm_token):
     if stage not in {'preview','homologation','publication'}:raise RuntimeError('Estágio inválido para remoção no Publisher.')
-    status,data=_post('http://10.62.91.3/stage/delete',{'public_number':int(public_number),'stage':stage,'number':int(number)},npm_token,host='cloudif-publisher.internal',timeout=120)
+    status,data=_post('http://10.62.91.25:18160/stage/delete',{'public_number':int(public_number),'stage':stage,'number':int(number)},npm_token,host='cloudif-publisher.internal',timeout=120)
     if status//100!=2 or not isinstance(data,dict) or data.get('ok') is not True:raise RuntimeError('O Publisher não conseguiu remover o estágio '+stage+'.')
     return {'ok':True,'removed':bool(data.get('removed')),'certificatePreserved':bool(data.get('certificate_preserved'))}
 

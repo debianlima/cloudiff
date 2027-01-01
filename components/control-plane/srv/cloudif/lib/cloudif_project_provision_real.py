@@ -44,6 +44,50 @@ def load_env_files():
 def env(k, default=""):
     return os.environ.get(k, default)
 
+def _resolve_platform_db_container(explicit=""):
+    """Resolve o container do Postgres da plataforma pelo label do compose.
+
+    O nome pode mudar quando o compose define container_name. Por isso a
+    resolução preferencial é (project, service=db); o nome explícito só é
+    aceito se o container existir de fato.
+    """
+    project = env("CLOUDIF_PLATFORM_COMPOSE_PROJECT", "cloudif_akadmin")
+    candidate = (explicit or env("SUPABASE_DB_CONTAINER", "")).strip()
+    try:
+        if candidate:
+            probe = subprocess.run(
+                ["docker", "inspect", "--format", "{{.Name}}", candidate],
+                text=True,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                timeout=20,
+            )
+            if probe.returncode == 0:
+                return candidate
+        listing = subprocess.run(
+            [
+                "docker",
+                "ps",
+                "--filter",
+                f"label=com.docker.compose.project={project}",
+                "--filter",
+                "label=com.docker.compose.service=db",
+                "--format",
+                "{{.Names}}",
+            ],
+            text=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            timeout=30,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return candidate or "supabase-db"
+    for line in (listing.stdout or "").splitlines():
+        name = line.strip()
+        if name:
+            return name
+    return candidate or "supabase-db"
+
 def slugify(v, dash=True):
     v = str(v or "").strip().lower()
     v = (
@@ -226,11 +270,7 @@ def forgejo(job, report):
         })
         return
 
-    webhook_url = (
-        env("CLOUDIF_DEPLOY_WEBHOOK_URL")
-        or env("FORGEJO_WEBHOOK_URL")
-        or ""
-    )
+    webhook_url = _preview_trigger_default_webhook(slug)
 
     if not webhook_url:
         comp["actions"].append({
@@ -280,9 +320,19 @@ def forgejo(job, report):
 
 
 # CloudIF v100 — integração via Forja Agent, antes do fallback FORGEJO_TOKEN local
+# _preview_trigger_default_webhook: projeto novo recebe webhook no forja-agent
+# da forja-20 (10.62.91.26:18095), que encaminha pushes ao Portal/Previews.
+def _preview_trigger_default_webhook(slug):
+    base = (env("CLOUDIF_DEPLOY_WEBHOOK_URL") or env("FORGEJO_WEBHOOK_URL") or "").strip()
+    if base:
+        if "{slug}" in base: return base.replace("{slug}", slug)
+        if base.rstrip("/").endswith("/" + slug): return base.rstrip("/")
+        return base.rstrip("/") + "/" + slug
+    return "http://10.62.91.26:18095/webhook/forgejo/" + slug
+
 
 def _v100_forja_agent_request(job, report):
-    agent_url = env("FORJA_AGENT_URL", "http://10.62.91.2:18095").rstrip("/")
+    agent_url = env("FORJA_AGENT_URL", "http://10.62.91.26:18095").rstrip("/")
     token = env("FORJA_AGENT_TOKEN", "")
     slug = report["slug"]
     tenant = report.get("tenant") or ""
@@ -314,7 +364,7 @@ def _v100_forja_agent_request(job, report):
         "repo": slug,
         "create_repo": True,
         "ensure_webhook": True,
-        "webhook_url": env("CLOUDIF_DEPLOY_WEBHOOK_URL", ""),
+        "webhook_url": _preview_trigger_default_webhook(slug),
         "user": job.get("user") or {},
         "komodo": {
             "url": env("KOMODO_URL", "https://komodoiff.duckdns.org"),
@@ -449,7 +499,7 @@ def _v101_forja_cfg():
     old = _v101_read_env_file("/etc/cloudif/forja-agent-client.env")
     new = _v101_read_env_file("/etc/cloudif/provision.env")
 
-    url = old.get("FORJA_AGENT_URL") or new.get("FORJA_AGENT_URL") or env("FORJA_AGENT_URL", "http://10.62.91.2:18095")
+    url = old.get("FORJA_AGENT_URL") or new.get("FORJA_AGENT_URL") or env("FORJA_AGENT_URL", "http://10.62.91.26:18095")
     token = old.get("FORJA_AGENT_TOKEN") or new.get("FORJA_AGENT_TOKEN") or env("FORJA_AGENT_TOKEN", "")
 
     return url.rstrip("/"), token
@@ -482,7 +532,7 @@ def _v101_forja_project_ensure(job, report):
         "repo_name": slug,
         "create_repo": True,
         "ensure_webhook": True,
-        "webhook_url": env("CLOUDIF_DEPLOY_WEBHOOK_URL", ""),
+        "webhook_url": _preview_trigger_default_webhook(slug),
         "user": job.get("user") or {},
         "project": {
             "slug": slug,
@@ -639,7 +689,7 @@ def _v101_forja_project_ensure(job, report):
         "repo_name": slug,
         "create_repo": True,
         "ensure_webhook": True,
-        "webhook_url": env("CLOUDIF_DEPLOY_WEBHOOK_URL", ""),
+        "webhook_url": _preview_trigger_default_webhook(slug),
         "user": job.get("user") or {},
         "project": {
             "project_slug": slug,
@@ -786,7 +836,7 @@ def _v101_forja_project_ensure(job, report):
 
         "create_repo": True,
         "ensure_webhook": True,
-        "webhook_url": env("CLOUDIF_DEPLOY_WEBHOOK_URL", ""),
+        "webhook_url": _preview_trigger_default_webhook(slug),
         "user": job.get("user") or {},
 
         "project": {
@@ -1031,7 +1081,7 @@ def _cloudif_terminal_after_provision(agent_url, token, slug, data, comp):
     except Exception as exc:
         comp.setdefault("actions",[]).append({"name":"komodo_container_terminal","ok":False,"message":"Terminal será reconciliado na abertura.","detail":str(exc)[:180]})
 
-# CloudIF v112 — função Komodo canônica via Komodo Agent 10.62.91.2:18098
+# CloudIF v112 — função Komodo canônica via Komodo Agent 10.62.91.26:18098
 def komodo(job, report):
     comp = report["components"]["komodo"]
     comp.setdefault("actions", [])
@@ -1039,7 +1089,7 @@ def komodo(job, report):
     slug = report["slug"]
     tenant = report.get("tenant") or ""
 
-    agent_url = env("KOMODO_AGENT_URL", "http://10.62.91.2:18098").rstrip("/")
+    agent_url = env("KOMODO_AGENT_URL", "http://10.62.91.26:18098").rstrip("/")
     token = env("KOMODO_AGENT_TOKEN", "")
 
     containers = [
@@ -1153,7 +1203,7 @@ def komodo(job, report):
     repo_url = _v115_repo_clone_url(slug, owner) if "_v115_repo_clone_url" in globals() else f"https://cloudiff.duckdns.org/git/{repo_path}.git"
 
     tenant = report.get("tenant") or ""
-    agent_url = env("KOMODO_AGENT_URL", "http://10.62.91.2:18098").rstrip("/")
+    agent_url = env("KOMODO_AGENT_URL", "http://10.62.91.26:18098").rstrip("/")
     token = env("KOMODO_AGENT_TOKEN", "")
 
     containers = [
@@ -1282,7 +1332,7 @@ def supabase(job, report):
         comp["ok"] = True
         return
 
-    container = env("SUPABASE_DB_CONTAINER", "supabase-db")
+    container = _resolve_platform_db_container(env("SUPABASE_DB_CONTAINER", ""))
     db_name = env("SUPABASE_DB_NAME", "postgres")
     db_user = env("SUPABASE_DB_USER", "postgres")
 

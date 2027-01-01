@@ -1,0 +1,5 @@
+#!/bin/sh
+export PYTHONPATH="/srv/cloudif/lib${PYTHONPATH:+:$PYTHONPATH}"
+export PYTHONDONTWRITEBYTECODE=1
+export CLOUDIF_PORTAL_DB="${CLOUDIF_PORTAL_DB:-/var/lib/cloudif/portal/cloudif-portal.db}"
+exec /usr/bin/python3 -m cloudiff_p2.cli "$@"

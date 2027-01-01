@@ -138,6 +138,8 @@ def enqueue(event_type, actor="", username="", project="", tenant="", payload=No
     actor = str(actor or "portal").strip()[:200]
     payload = payload if isinstance(payload, dict) else {}
     if _contains_secret(payload): raise ValueError("payload contém campo sensível")
+    if event_type=='project.membership.changed' and int(dedupe_seconds or 0)<=0:
+        dedupe_seconds=600
     created = now_utc(); partition_key=_partition(event_type,username,project,tenant); coalesce_key=_coalesce(event_type,username,project,tenant)
     con = connect()
     cutoff = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(seconds=max(0, int(dedupe_seconds)))).replace(microsecond=0).isoformat().replace("+00:00", "Z")

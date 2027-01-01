@@ -250,9 +250,42 @@ def _tenant_reference_count(db_path, tenant):
     return total
 
 
+def _resolve_platform_db_container(explicit=""):
+    """Resolve o container do Postgres da plataforma pelo label do compose.
+
+    O nome pode mudar quando o compose define container_name. Por isso a
+    resolução preferencial é (project, service=db); o nome explícito só é
+    aceito se o container existir de fato.
+    """
+    project = os.environ.get("CLOUDIF_PLATFORM_COMPOSE_PROJECT", "cloudif_akadmin")
+    candidate = (explicit or os.environ.get("SUPABASE_DB_CONTAINER", "")).strip()
+    if candidate:
+        probe = _run(["docker", "inspect", "--format", "{{.Name}}", candidate], timeout=20)
+        if probe.returncode == 0:
+            return candidate
+    listing = _run(
+        [
+            "docker",
+            "ps",
+            "--filter",
+            f"label=com.docker.compose.project={project}",
+            "--filter",
+            "label=com.docker.compose.service=db",
+            "--format",
+            "{{.Names}}",
+        ],
+        timeout=30,
+    )
+    for line in (listing.stdout or "").splitlines():
+        name = line.strip()
+        if name:
+            return name
+    return candidate or "supabase-db"
+
+
 def _purge_platform_database_tenant(tenant, audit):
     """Remove metadados centrais associados ao tenant excluído."""
-    container = os.environ.get("SUPABASE_DB_CONTAINER", "supabase-db")
+    container = _resolve_platform_db_container()
     db_user = os.environ.get("SUPABASE_DB_USER", "postgres")
     db_name = os.environ.get("SUPABASE_DB_NAME", "postgres")
     tenant_literal = "'" + str(tenant).replace("'", "''") + "'"
@@ -289,7 +322,7 @@ def _publisher_env(path=Path(os.environ.get("CLOUDIF_NPM_PUBLISHER_ENV", "/etc/c
 def _remove_proxy_tenant(tenant, audit):
     values = _publisher_env()
     token = values.get("NPM_PUBLISHER_TOKEN", "")
-    url = os.environ.get("CLOUDIF_TENANT_UNPUBLISH_URL", "http://10.62.91.3/tenant/delete")
+    url = os.environ.get("CLOUDIF_TENANT_UNPUBLISH_URL", "http://10.62.91.25:18160/tenant/delete")
     host = os.environ.get("CLOUDIF_TENANT_PUBLISHER_HOST", "cloudif-publisher.internal")
     if not token:
         result = {"ok": False, "error": "publisher_token_missing"}

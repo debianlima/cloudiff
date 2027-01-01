@@ -56,7 +56,7 @@ def read_env(path=FORJA_ENV):
 
 def _client():
     cfg = read_env()
-    return (cfg.get('FORJA_AGENT_URL') or 'http://10.62.91.2:18095').rstrip('/'), cfg.get('FORJA_AGENT_TOKEN') or ''
+    return (cfg.get('FORJA_AGENT_URL') or 'http://10.62.91.26:18095').rstrip('/'), cfg.get('FORJA_AGENT_TOKEN') or ''
 
 
 def _headers(token, content_type=False):

@@ -1,0 +1,13 @@
+#!/bin/sh
+set -eu
+PROJECTS=$(/usr/bin/python3 - <<'PY'
+import sqlite3
+con = sqlite3.connect("file:/var/lib/cloudif/portal/cloudif-portal.db?mode=ro", uri=True, timeout=20)
+try:
+    print(",".join(str(r[0]) for r in con.execute("SELECT slug FROM projects ORDER BY slug")))
+finally:
+    con.close()
+PY
+)
+"/usr/local/sbin/cloudiff-p2" metrics ingest --from-cache --known-projects "$PROJECTS" >/dev/null 2>&1 || true
+exec "/usr/local/sbin/cloudiff-p2" metrics rollup

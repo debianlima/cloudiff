@@ -1,0 +1,125 @@
+#!/usr/bin/env python3
+"""Renew the CloudIFF portal GitHub-integration OpenBao service token.
+
+The token in /etc/cloudif/github-integration.env is a *periodic* token
+(period 768h, renewable, orphan, policy cloudif-portal-github-integrations).
+A periodic token can be renewed indefinitely; this oneshot unit runs every 6h
+via cloudif-github-openbao-renew.timer so the effective expiry keeps sliding
+forward and never fires in practice.
+
+Never prints the token value; only non-secret metadata is written to
+/run/cloudif-github-openbao-renew.json and stdout (journal).
+"""
+import json
+import os
+import ssl
+import sys
+import time
+import urllib.error
+import urllib.request
+
+ENV_FILE = "/etc/cloudif/github-integration.env"
+STATE_FILE = "/run/cloudif-github-openbao-renew.json"
+POLICY = "cloudif-portal-github-integrations"
+
+
+def load_env(path=ENV_FILE):
+    out = {}
+    with open(path, encoding="utf-8") as fh:
+        for line in fh:
+            line = line.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            key, val = line.split("=", 1)
+            out[key.strip()] = val.strip().strip('"').strip("'")
+    return out
+
+
+def call(url, token, method="GET", payload=None, timeout=20):
+    data = None if payload is None else json.dumps(payload).encode()
+    headers = {"X-Vault-Token": token, "Accept": "application/json"}
+    if data is not None:
+        headers["Content-Type"] = "application/json"
+    req = urllib.request.Request(url, data=data, method=method, headers=headers)
+    # Default TLS verification: the gateway uses a publicly trusted cert.
+    ctx = ssl.create_default_context()
+    try:
+        with urllib.request.urlopen(req, timeout=timeout, context=ctx) as resp:
+            raw = resp.read().decode("utf-8", "replace") or "{}"
+            return resp.status, json.loads(raw)
+    except urllib.error.HTTPError as exc:
+        raw = exc.read().decode("utf-8", "replace") or "{}"
+        try:
+            body = json.loads(raw)
+        except ValueError:
+            body = {"raw": raw[:200]}
+        return exc.code, body
+    except (urllib.error.URLError, TimeoutError, OSError) as exc:
+        return 0, {"error": "network: %s" % str(exc)[:200]}
+
+
+def summarize(data):
+    keep = ("accessor", "display_name", "expire_time", "ttl", "period",
+            "creation_ttl", "explicit_max_ttl", "renewable", "orphan", "policies")
+    return {k: data.get(k) for k in keep if k in data}
+
+
+def main():
+    try:
+        env = load_env()
+    except OSError as exc:
+        print("renew: cannot read env file: %s" % exc, file=sys.stderr)
+        return 1
+    base = (env.get("CLOUDIF_OPENBAO_URL") or "").rstrip("/")
+    token = env.get("CLOUDIF_OPENBAO_TOKEN") or ""
+    if not base or not token:
+        print("renew: CLOUDIF_OPENBAO_URL/CLOUDIF_OPENBAO_TOKEN missing", file=sys.stderr)
+        return 1
+
+    now = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+    status, body = call(base + "/v1/auth/token/renew-self", token, "POST", {})
+    auth = (body.get("auth") or {}) if isinstance(body, dict) else {}
+    renew_ok = (
+        status == 200
+        and bool(auth.get("renewable"))
+        and POLICY in (auth.get("policies") or [])
+    )
+    if not renew_ok:
+        print("renew: renew-self failed status=%s body=%s" % (status, str(body)[:200]), file=sys.stderr)
+        return 1
+
+    lstatus, lbody = call(base + "/v1/auth/token/lookup-self", token, "GET")
+    data = (lbody.get("data") or {}) if isinstance(lbody, dict) else {}
+    state = summarize(data)
+    period = int(data.get("period") or 0)
+    ok = (
+        lstatus == 200
+        and bool(data.get("renewable"))
+        and POLICY in (data.get("policies") or [])
+        and period > 0
+    )
+    record = {
+        "checked_at": now,
+        "ok": ok,
+        "renew_http": status,
+        "renew_lease_duration": auth.get("lease_duration"),
+        "lookup_http": lstatus,
+        "token": state,
+    }
+    try:
+        tmp = STATE_FILE + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as fh:
+            json.dump(record, fh, sort_keys=True)
+            fh.write("\n")
+        os.replace(tmp, STATE_FILE)
+        os.chmod(STATE_FILE, 0o644)
+    except OSError as exc:
+        print("renew: state write failed: %s" % exc, file=sys.stderr)
+    print("renew: ok=%s renew_http=%s lookup_http=%s period=%s ttl=%s expire_time=%s policies=%s"
+          % (ok, status, lstatus, data.get("period"), data.get("ttl"),
+             data.get("expire_time"), ",".join(data.get("policies") or [])))
+    return 0 if ok else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

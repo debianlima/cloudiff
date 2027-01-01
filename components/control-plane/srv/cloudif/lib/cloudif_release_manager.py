@@ -155,17 +155,17 @@ def agent_call(env_path, url_key, token_key, default_url, path, payload, timeout
 
 
 def forja_prepare(project, version, commit, notes, dry_run):
-    return agent_call(FORJA_ENV, "FORJA_AGENT_URL", "FORJA_AGENT_TOKEN", "http://10.62.91.2:18095",
+    return agent_call(FORJA_ENV, "FORJA_AGENT_URL", "FORJA_AGENT_TOKEN", "http://10.62.91.26:18095",
                       "/project/release/prepare", {"project": project, "version": version, "commit": commit, "notes": notes, "dry_run": bool(dry_run)}, 120)
 
 
 def forja_finalize(project, version, release_id, notes):
-    return agent_call(FORJA_ENV, "FORJA_AGENT_URL", "FORJA_AGENT_TOKEN", "http://10.62.91.2:18095",
+    return agent_call(FORJA_ENV, "FORJA_AGENT_URL", "FORJA_AGENT_TOKEN", "http://10.62.91.26:18095",
                       "/project/release/finalize", {"project": project, "version": version, "release_id": release_id, "notes": notes}, 120)
 
 
 def komodo_deploy_commit(project, tenant, commit, actor):
-    return agent_call(KOMODO_ENV, "KOMODO_AGENT_URL", "KOMODO_AGENT_TOKEN", "http://10.62.91.2:18098",
+    return agent_call(KOMODO_ENV, "KOMODO_AGENT_URL", "KOMODO_AGENT_TOKEN", "http://10.62.91.26:18098",
                       "/komodo/stack/rollback-filecontents", {"project": project, "project_slug": project, "tenant": tenant, "commit": commit, "actor": actor, "source": "scheduled-release"}, 240)
 
 

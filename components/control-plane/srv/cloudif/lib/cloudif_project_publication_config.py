@@ -6,7 +6,7 @@ from pathlib import Path
 CONFIG_ENV=Path('/etc/cloudif/project-config-controller.env')
 KOMODO_ENV=Path('/etc/cloudif/komodo-publication-client.env')
 CONFIG_URL='http://127.0.0.1:18219'
-KOMODO_URL='http://10.62.91.2:18098'
+KOMODO_URL='http://10.62.91.26:18098'
 SHA256_RE=re.compile(r'^[a-f0-9]{64}$')
 IMAGE_ID_RE=re.compile(r'^sha256:[a-f0-9]{64}$')
 

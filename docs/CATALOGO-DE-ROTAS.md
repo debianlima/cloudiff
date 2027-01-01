@@ -1,6 +1,6 @@
 # Catálogo de rotas e endpoints
 
-Catálogo estático de **733 referências de rota** encontradas nos serviços e módulos. Uma rota pode aparecer em mais de um adaptador por compatibilidade.
+Catálogo estático de **741 referências de rota** encontradas nos serviços e módulos. Uma rota pode aparecer em mais de um adaptador por compatibilidade.
 
 | Componente | Método observado | Rota |
 |---|---|---|
@@ -376,7 +376,9 @@ Catálogo estático de **733 referências de rota** encontradas nos serviços e 
 | [`components/control-plane/current-apps/portal-current/cloudif-admin-portal-base.py`](../components/control-plane/current-apps/portal-current/cloudif-admin-portal-base.py) | GET/POST | `/cloudiff/portal/api/remote-connections/release` |
 | [`components/control-plane/current-apps/portal-current/cloudif-admin-portal-base.py`](../components/control-plane/current-apps/portal-current/cloudif-admin-portal-base.py) | GET/POST | `/cloudiff/portal/api/repair-dashboard` |
 | [`components/control-plane/current-apps/portal-current/cloudif-admin-portal-base.py`](../components/control-plane/current-apps/portal-current/cloudif-admin-portal-base.py) | GET | `/cloudiff/portal/api/transactions` |
-| [`components/control-plane/current-apps/portal-current/cloudif-admin-portal-base.py`](../components/control-plane/current-apps/portal-current/cloudif-admin-portal-base.py) | GET/POST | `/cloudiff/portal/assets/publication-release.js?v=20261123-release-nostore-v13` |
+| [`components/control-plane/current-apps/portal-current/cloudif-admin-portal-base.py`](../components/control-plane/current-apps/portal-current/cloudif-admin-portal-base.py) | GET/POST | `/cloudiff/portal/assets/publication-integrations.js?v=20261222-integracoes-v4` |
+| [`components/control-plane/current-apps/portal-current/cloudif-admin-portal-base.py`](../components/control-plane/current-apps/portal-current/cloudif-admin-portal-base.py) | GET/POST | `/cloudiff/portal/assets/publication-preview-access.js?v=20261222-p1e-allowlist` |
+| [`components/control-plane/current-apps/portal-current/cloudif-admin-portal-base.py`](../components/control-plane/current-apps/portal-current/cloudif-admin-portal-base.py) | GET/POST | `/cloudiff/portal/assets/publication-release.js?v=20261208-standard-branch-v4` |
 | [`components/control-plane/current-apps/portal-current/cloudif-admin-portal-base.py`](../components/control-plane/current-apps/portal-current/cloudif-admin-portal-base.py) | GET/POST | `/cloudiff/portal/control` |
 | [`components/control-plane/current-apps/portal-current/cloudif-admin-portal-base.py`](../components/control-plane/current-apps/portal-current/cloudif-admin-portal-base.py) | GET | `/cloudiff/portal/control/` |
 | [`components/control-plane/current-apps/portal-current/cloudif-admin-portal-base.py`](../components/control-plane/current-apps/portal-current/cloudif-admin-portal-base.py) | GET/POST | `/cloudiff/portal/control/api/dashboard` |
@@ -415,6 +417,12 @@ Catálogo estático de **733 referências de rota** encontradas nos serviços e 
 | [`components/control-plane/current-apps/portal-current/cloudif_approval_panel.py`](../components/control-plane/current-apps/portal-current/cloudif_approval_panel.py) | GET/POST | `/cloudiff/portal/action/pgh_admin_session` |
 | [`components/control-plane/current-apps/portal-current/cloudif_approval_panel.py`](../components/control-plane/current-apps/portal-current/cloudif_approval_panel.py) | GET/POST | `/cloudiff/portal/action/pgh_pair_approve` |
 | [`components/control-plane/current-apps/portal-current/cloudif_approval_panel.py`](../components/control-plane/current-apps/portal-current/cloudif_approval_panel.py) | GET/POST | `/cloudiff/portal/api/approvals?history=1` |
+| [`components/control-plane/current-apps/portal-current/cloudif_branch_previews_panel.py`](../components/control-plane/current-apps/portal-current/cloudif_branch_previews_panel.py) | GET/POST | `/cloudiff/portal/api/csrf` |
+| [`components/control-plane/current-apps/portal-current/cloudif_branch_previews_panel.py`](../components/control-plane/current-apps/portal-current/cloudif_branch_previews_panel.py) | GET/POST | `/cloudiff/portal/api/projects/` |
+| [`components/control-plane/current-apps/portal-current/cloudif_google_oauth_panel.py`](../components/control-plane/current-apps/portal-current/cloudif_google_oauth_panel.py) | GET/POST | `/api/auth/google/start` |
+| [`components/control-plane/current-apps/portal-current/cloudif_google_oauth_panel.py`](../components/control-plane/current-apps/portal-current/cloudif_google_oauth_panel.py) | GET/POST | `/cloudiff/portal/api/projects/` |
+| [`components/control-plane/current-apps/portal-current/cloudif_google_oauth_panel.py`](../components/control-plane/current-apps/portal-current/cloudif_google_oauth_panel.py) | GET/POST | `/status` |
+| [`components/control-plane/current-apps/portal-current/cloudif_google_oauth_panel.py`](../components/control-plane/current-apps/portal-current/cloudif_google_oauth_panel.py) | GET/POST | `/v1/projects/` |
 | [`components/control-plane/current-apps/portal-current/cloudif_portal_publications.py`](../components/control-plane/current-apps/portal-current/cloudif_portal_publications.py) | GET/POST | `/cloudiff/portal/?tab=aprovacoes` |
 | [`components/control-plane/current-apps/portal-current/cloudif_portal_publications.py`](../components/control-plane/current-apps/portal-current/cloudif_portal_publications.py) | GET/POST | `/komodo/project/linked-preview/environment/apply` |
 | [`components/control-plane/current-apps/portal-current/cloudif_portal_publications.py`](../components/control-plane/current-apps/portal-current/cloudif_portal_publications.py) | GET/POST | `/komodo/project/membership/reconcile` |

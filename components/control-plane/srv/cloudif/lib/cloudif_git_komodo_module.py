@@ -160,9 +160,9 @@ def agent_urls():
     ke = read_env(KOMODO_ENV)
 
     return {
-        "forja_url": fe.get("FORJA_AGENT_URL", "http://10.62.91.2:18095").rstrip("/"),
+        "forja_url": fe.get("FORJA_AGENT_URL", "http://10.62.91.26:18095").rstrip("/"),
         "forja_token": fe.get("FORJA_AGENT_TOKEN", ""),
-        "komodo_url": ke.get("KOMODO_AGENT_URL", "http://10.62.91.2:18098").rstrip("/"),
+        "komodo_url": ke.get("KOMODO_AGENT_URL", "http://10.62.91.26:18098").rstrip("/"),
         "komodo_token": ke.get("KOMODO_AGENT_TOKEN", ""),
     }
 
@@ -1075,10 +1075,10 @@ def _v133_actor_from_form(form, actor="portal"):
 
 def _v133_komodo_agent():
     try:
-        a = agents()
-        return (a.get("komodo_url") or "http://10.62.91.2:18098").rstrip("/"), a.get("komodo_token") or ""
+        a = agent_urls()
+        return (a.get("komodo_url") or "http://10.62.91.26:18098").rstrip("/"), a.get("komodo_token") or ""
     except Exception:
-        return "http://10.62.91.2:18098", ""
+        return "http://10.62.91.26:18098", ""
 
 def _v133_http_json(method, url, payload=None, token="", timeout=90):
     headers = {

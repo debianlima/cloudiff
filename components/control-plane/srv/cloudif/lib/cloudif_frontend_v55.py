@@ -9,7 +9,7 @@ import urllib.parse
 import urllib.request
 
 DB = os.environ.get("CLOUDIF_PORTAL_DB", "/var/lib/cloudif/portal/cloudif-portal.db")
-KOMODO_AGENT = os.environ.get("CLOUDIF_KOMODO_AGENT_URL", "http://10.62.91.2:18098").rstrip("/")
+KOMODO_AGENT = os.environ.get("CLOUDIF_KOMODO_AGENT_URL", "http://10.62.91.26:18098").rstrip("/")
 PROJECT_ENSURE = os.environ.get("CLOUDIF_PROJECT_ENSURE", "/usr/local/sbin/cloudif-project-ensure.py")
 
 FORGEJO_OIDC_URL = os.environ.get("CLOUDIF_FORGEJO_OIDC_URL", "https://cloudiff.duckdns.org/git/user/oauth2/Authentik/")
@@ -19,9 +19,9 @@ DEFAULT_PROJECT = os.environ.get("CLOUDIF_DEFAULT_PROJECT", "sistema-de-bibliote
 DEFAULT_TENANT = os.environ.get("CLOUDIF_DEFAULT_TENANT", "iff1742962")
 
 METRIC_NODES = [
-    ("hospedagem", "http://10.62.92.7:18096/metrics"),
-    ("forja", "http://10.62.91.2:18096/metrics"),
-    ("mauricio", "http://10.62.91.3:18096/metrics"),
+    ("hospedagem", "http://10.62.91.27:18096/metrics"),
+    ("forja", "http://10.62.91.26:18096/metrics"),
+    ("mauricio", "http://10.62.91.25:18096/metrics"),
 ]
 
 def now():
